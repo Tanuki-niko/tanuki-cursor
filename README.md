@@ -165,13 +165,13 @@ contents are captured. Programs that draw their own cursor go unnoticed.
 ## Your own character
 
 Characters are `.glb` files. There is a kitten to try:
-**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/modelos/gatinho.glb)**
+**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**. All of them are in [`personagens/`](personagens).
 
 - **Windows:** right-click the icon near the clock → **Change character...** and pick the file. It is remembered
   the next time, so keep the file where it is. **Back to the tanuki** undoes it.
 - **Linux:** run `tanuki-cursor --model file.glb`.
 
-To make yours, open `modelos/gatinho.blend` in Blender and keep the armature: the program moves the
+To make yours, open `personagens/gatinho/gatinho.blend` in Blender and keep the armature: the program moves the
 bones by name, so there is nothing to animate.
 
 1. Model over the skeleton, in the same pose, without moving or renaming the bones.
@@ -189,7 +189,8 @@ bones by name, so there is nothing to animate.
 
 - `pose.h`: skeleton and poses
 - `pet.h`: behaviour, shared by all versions
-- `modelos/`: the characters, as Blender files, `.glb` and scripts
+- `modelos/`: the tanuki, as a Blender file and `.glb`, and the scripts
+- `personagens/`: the other characters, and how to send yours
 - `modelo.h`: reads the `.glb`, ties its bones to the pose and draws it
 - `efeitos.frag`: outline, shadow, dot, stars and loading
 - `gpu.h`: puts it all together on the GPU

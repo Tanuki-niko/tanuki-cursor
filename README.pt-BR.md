@@ -164,13 +164,13 @@ cursor do sistema; os que desenham o próprio cursor não são percebidos.
 ## Seu próprio personagem
 
 Os personagens são arquivos `.glb`. Tem um gatinho para testar:
-**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/modelos/gatinho.glb)**
+**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**. Todos ficam em [`personagens/`](personagens).
 
 - **Windows:** botão direito no ícone perto do relógio → **Trocar personagem...** e escolha o arquivo. O programa
   lembra dele da próxima vez, então deixe o arquivo no mesmo lugar. **Voltar ao tanuki** desfaz.
 - **Linux:** rode `tanuki-cursor --modelo arquivo.glb`.
 
-Para fazer o seu, abra `modelos/gatinho.blend` no Blender e mantenha a armação: o programa move os
+Para fazer o seu, abra `personagens/gatinho/gatinho.blend` no Blender e mantenha a armação: o programa move os
 ossos pelo nome, então não precisa animar nada.
 
 1. Modele em cima do esqueleto, na mesma pose, sem mover nem renomear os ossos.
@@ -192,7 +192,8 @@ ossos pelo nome, então não precisa animar nada.
 - `windows/`: versão Windows
 - `pet.h`: comportamento, igual em todas as versões
 - `pose.h`: esqueleto e poses
-- `modelos/`: os personagens, em arquivos do Blender, `.glb` e scripts
+- `modelos/`: o tanuki, em arquivo do Blender e `.glb`, e os scripts
+- `personagens/`: os outros personagens, e como mandar o seu
 - `modelo.h`: lê o `.glb`, liga os ossos à pose e desenha
 - `efeitos.frag`: contorno, sombra, ponto, estrelas e carregando
 - `gpu.h`: junta tudo na placa de vídeo

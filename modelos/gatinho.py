@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Tanuki-niko
-# Gatinho siamês feito no Blender. Gera gatinho.blend e gatinho.glb:
+# Gatinho siamês feito no Blender. Gera o .blend e o .glb em personagens/gatinho:
 #   blender -b -P modelos/gatinho.py
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import *
@@ -54,4 +54,4 @@ esp = [(s * OX + s * (.3 + .045 * i) * math.cos(i * .2), OY + (.3 + .045 * i) * 
 peca("eyes_dizzy", [(traco(esp, .42), PRETO)])
 peca("mouth_open", [([((0, -6.6, frente(0, -6.6) + .1), (2, 1.9, 1))], (.80, .30, .30))])
 
-salva("gatinho")
+salva("../personagens/gatinho/gatinho")

@@ -1,0 +1,11 @@
+tanuki-cursor
+frag.h
+layer-shell.[ch]
+xdg-output.[ch]
+xdg-shell.c
+image-source.[ch]
+image-copy.[ch]
+toplevel-list.c
+*.log
+windows/recursos.o
+desktop/kwin.h

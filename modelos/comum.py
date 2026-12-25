@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Tanuki-niko
+# Esqueleto e ferramentas para montar personagens no Blender por script.
+import bpy, bmesh, math, os, warnings
+warnings.simplefilter("ignore")
+from mathutils import Vector as Vec
+AQUI = os.path.dirname(os.path.abspath(__file__))
+
+OSSOS = { # nome: (começo, fim), em unidades do programa: x = esquerda do bicho, y = cima, z = frente
+	"hips": ((0.0, 18.0, -11.0), (0.0, 18.25, -1.0)),
+	"chest": ((0.0, 18.25, -1.0), (0.0, 18.5, 9.0)),
+	"belly": ((0, 9, -4), (0, 5, -4)), # estufa quando ele fica em pé
+	"front_leg.L": ((7.0, 15.5, 10.0), (7.55, 9.18, 10.1)),
+	"front_shin.L": ((7.55, 9.18, 10.1), (8.0, 4.0, 12.0)),
+	"front_foot.L": ((8.0, 4.0, 12.0), (8.0, 3.8, 14.6)),
+	"front_leg.R": ((-7.0, 15.5, 10.0), (-7.55, 9.18, 10.1)),
+	"front_shin.R": ((-7.55, 9.18, 10.1), (-8.0, 4.0, 12.0)),
+	"front_foot.R": ((-8.0, 4.0, 12.0), (-8.0, 3.8, 14.6)),
+	"back_leg.L": ((7.5, 15.0, -11.0), (7.78, 8.95, -10.05)),
+	"back_shin.L": ((7.78, 8.95, -10.05), (8.0, 4.0, -12.0)),
+	"back_foot.L": ((8.0, 4.0, -12.0), (8.0, 3.8, -9.4)),
+	"back_leg.R": ((-7.5, 15.0, -11.0), (-7.78, 8.95, -10.05)),
+	"back_shin.R": ((-7.78, 8.95, -10.05), (-8.0, 4.0, -12.0)),
+	"back_foot.R": ((-8.0, 4.0, -12.0), (-8.0, 3.8, -9.4)),
+	"tail_1": ((0.0, 20.0, -20.0), (0.0, 21.48, -25.81)),
+	"tail_2": ((0.0, 21.48, -25.81), (0.0, 23.65, -31.41)),
+	"tail_3": ((0.0, 23.65, -31.41), (0.0, 26.48, -36.7)),
+	"tail_4": ((0.0, 26.48, -36.7), (0.0, 29.92, -41.62)),
+	"head": ((0, 32, 18), (0, 45, 18)),
+	"hat": ((0, 45.2, 19), (0, 51, 19)),
+}
+
+def B(x, y, z): # do programa para o Blender, onde z é para cima e a frente é -y
+	return Vec((x, -z, y)) / 10
+def P(v):
+	return v.x * 10, v.z * 10, -v.y * 10
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+cena = bpy.context.scene
+ativo = bpy.context.view_layer.objects
+
+# ---------- esqueleto ----------
+arm = bpy.data.objects.new("skeleton", bpy.data.armatures.new("skeleton"))
+cena.collection.objects.link(arm); ativo.active = arm; arm.select_set(True)
+bpy.ops.object.mode_set(mode="EDIT")
+for n, (a, b) in OSSOS.items():
+	e = arm.data.edit_bones.new(n); e.head = B(*a); e.tail = B(*b)
+	e.use_deform = n not in ("head", "hat", "belly")
+bpy.ops.object.mode_set(mode="OBJECT")
+arm.show_in_front = True
+
+# ---------- formas ----------
+def malha(nome, bolas, voxel, liso, menos=.3, incha=0):
+	"""junta bolas (centro, raios, inclinação para o lado) numa malha só e alisa"""
+	bpy.ops.object.select_all(action="DESELECT"); obs = []
+	for c, r, *lado in bolas:
+		bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3 if voxel else 2, radius=1, location=B(*c))
+		o = bpy.context.object; o.scale = Vec((r[0], r[2], r[1])) / 10; o.rotation_euler.y = lado[0] if lado else 0; obs.append(o)
+	for o in obs: o.select_set(True)
+	bpy.ops.object.join(); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+	o = bpy.context.object; o.name = o.data.name = nome
+	if voxel:
+		m = o.modifiers.new("r", "REMESH"); m.mode = "VOXEL"; m.voxel_size = voxel; bpy.ops.object.modifier_apply(modifier="r")
+		m = o.modifiers.new("s", "SMOOTH"); m.factor = .5; m.iterations = liso; bpy.ops.object.modifier_apply(modifier="s")
+		if incha: # alisar emagrece
+			m = o.modifiers.new("i", "DISPLACE"); m.strength = incha / 10; m.mid_level = 0; bpy.ops.object.modifier_apply(modifier="i")
+		m = o.modifiers.new("d", "DECIMATE"); m.ratio = menos; bpy.ops.object.modifier_apply(modifier="d")
+	bpy.ops.object.shade_smooth()
+	return o
+def assenta(o, dist):
+	"""leva cada ponto até onde dist(x, y, z) dá zero, seguindo a inclinação"""
+	e = .02
+	for vt in o.data.vertices:
+		x, y, z = P(vt.co)
+		for _ in range(6):
+			d = dist(x, y, z)
+			if abs(d) < .002: break
+			g = Vec((dist(x + e, y, z) - d, dist(x, y + e, z) - d, dist(x, y, z + e) - d)) / e
+			k = max(-1, min(1, d)) / max(g.length_squared, .2)
+			x -= g.x * k; y -= g.y * k; z -= g.z * k
+		vt.co = B(x, y, z)
+	o.data.update()
+def smin(a, b, k): # junta duas formas com uma curva suave
+	h = max(k - abs(a - b), 0) / k
+	return min(a, b) - h * h * k / 4
+def elipse(x, y, z, a, b, c):
+	k0 = math.sqrt((x / a) ** 2 + (y / b) ** 2 + (z / c) ** 2)
+	return k0 * (k0 - 1) / (math.sqrt((x / a / a) ** 2 + (y / b / b) ** 2 + (z / c / c) ** 2) + 1e-5)
+def cone(a, b, ra, rb, n=8):
+	return [(tuple(a[k] + (b[k] - a[k]) * i / n for k in range(3)), (ra + (rb - ra) * i / n,) * 3) for i in range(n + 1)]
+def material(nome, cor):
+	m = bpy.data.materials.new(nome); m.use_nodes = True
+	lin = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in cor]
+	m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*lin, 1)
+	m.diffuse_color = (*lin, 1)
+	return m
+def pinta(o, f):
+	at = o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+	for i, vt in enumerate(o.data.vertices):
+		c = f(*P(vt.co)); at.data[i].color_srgb = (*c, 1)
+	o.data.materials.append(material(o.name, (1, 1, 1)))
+def prende(o, osso):
+	o.vertex_groups.new(name=osso).add(range(len(o.data.vertices)), 1, "REPLACE")
+	o.modifiers.new("a", "ARMATURE").object = arm; o.parent = arm
+def mistura(a, b, t):
+	t = max(0, min(1, t)); t = t * t * (3 - 2 * t)
+	return tuple(x + (y - x) * t for x, y in zip(a, b))
+def manchas(o, qual, cores, em_pe=None):
+	"""pinta com bordas nítidas: qual(x, y, z) diz a mancha, e a malha é cortada na linha entre duas.
+	em_pe é a segunda pintura, que aparece quando ele se levanta"""
+	quais = lambda *p: (qual(*p), (em_pe or qual)(*p))
+	bm = bmesh.new(); bm.from_mesh(o.data)
+	bmesh.ops.triangulate(bm, faces=bm.faces[:])
+	de = {v: quais(*P(v.co)) for v in bm.verts}; novos = set()
+	for e in bm.edges[:]:
+		a, b = e.verts
+		if de[a] == de[b]: continue
+		lo, hi = 0, 1
+		for _ in range(12):
+			t = (lo + hi) / 2
+			if quais(*P(a.co.lerp(b.co, t))) == de[a]: lo = t
+			else: hi = t
+		novos.add(bmesh.utils.edge_split(e, a, min(max(lo, .02), .98))[1])
+	for f in bm.faces[:]:
+		n = [v for v in f.verts if v in novos]
+		if len(n) == 2: bmesh.utils.face_split(f, *n)
+	bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+	bm.verts.index_update()
+	for k in range(2 if em_pe else 1):
+		cam = bm.loops.layers.float_color.new(("Col", "Standing")[k])
+		for f in bm.faces:
+			cor = cores[quais(*P(f.calc_center_median()))[k]]
+			for l in f.loops: l[cam] = (*[x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in cor], 1)
+	bm.to_mesh(o.data); bm.free()
+	at = o.data.color_attributes; at.active_color_index = at.render_color_index = 0
+	o.data.materials.append(material(o.name, (1, 1, 1)))
+def pesos_automaticos(corpo, barriga=None): # Ctrl+P > With Automatic Weights
+	bpy.ops.object.select_all(action="DESELECT"); corpo.select_set(True); arm.select_set(True); ativo.active = arm
+	bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+	pesos_corpo(corpo, barriga)
+def pesos_corpo(corpo, barriga=None):
+	# quadril e peito dividem o corpo por igual, para ele esticar sem dobrar;
+	# barriga(x, y, z) diz quanto cada ponto estufa, de 0 a 1
+	g = corpo.vertex_groups; sozinho = not g
+	q, p, b = (g.get(n) or g.new(name=n) for n in ("hips", "chest", "belly"))
+	for vt in corpo.data.vertices:
+		soma = sum(e.weight for e in vt.groups if e.group in (q.index, p.index)) if not sozinho else 1; x, y, z = P(vt.co)
+		t = max(0, min(1, (z + 11) / 20)); w = barriga(x, y, z) if barriga else 0
+		q.add([vt.index], soma * (1 - t) * (1 - w), "REPLACE"); p.add([vt.index], soma * t * (1 - w), "REPLACE")
+		if w: b.add([vt.index], soma * w, "REPLACE")
+	if sozinho: na_armacao(corpo)
+def na_armacao(o):
+	o.modifiers.new("a", "ARMATURE").object = arm; o.parent = arm
+def pesos_perto(o, ossos, inicio=.3):
+	"""para uma corrente de ossos: cada ponto passa aos poucos do osso mais perto para o seguinte"""
+	g = [o.vertex_groups.new(name=n) for n in ossos]; seg = [tuple(map(Vec, OSSOS[n])) for n in ossos]
+	for vt in o.data.vertices:
+		p = Vec(P(vt.co)); melhor = None
+		for i, (a, b) in enumerate(seg):
+			t = max(0, min(1, (p - a).dot(b - a) / (b - a).length_squared)); d = (p - a.lerp(b, t)).length
+			if melhor is None or d < melhor[0]: melhor = (d, i, t)
+		_, i, t = melhor; t = max(0, (t - inicio) / (1 - inicio)); t = t * t * (3 - 2 * t) if i < len(g) - 1 else 0
+		g[i].add([vt.index], 1 - t, "REPLACE")
+		if t: g[i + 1].add([vt.index], t, "REPLACE")
+	na_armacao(o)
+
+# ---------- rosto ----------
+H = Vec(OSSOS["head"][0])
+def h(x, y, z): return (H.x + x, H.y + y, H.z + z)
+cab = None
+def rosto_em(o):
+	global cab
+	cab = o
+def frente(x, y): # z da superfície do rosto
+	ok, p, _, _ = cab.ray_cast(B(H.x + x, H.y + y, H.z + 40), Vec((0, 1, 0)))
+	return P(p)[2] - H.z if ok else 9
+def peca(nome, partes):
+	"""partes: (bolas em volta da cabeça, cor); vira um objeto com um material por cor"""
+	obs = []
+	for bolas, cor in partes:
+		o = bolas if hasattr(bolas, "data") else malha("x", [(h(*c), r) for c, r in bolas], 0, 0); o.data.materials.append(material(nome, cor)); obs.append(o)
+	bpy.ops.object.select_all(action="DESELECT")
+	for o in obs: o.select_set(True)
+	ativo.active = obs[0]; bpy.ops.object.join()
+	o = bpy.context.object; o.name = o.data.name = nome; prende(o, "head")
+def traco(pts, r=.55, sobe=.25):
+	return [((x, y, frente(x, y) + sobe), (r, r, r)) for x, y in pts]
+def adesivo(partes, sobe=.12):
+	"""discos (x, y, raio x, raio y) colados na superfície do rosto"""
+	v, f = [], []; N, A = 32, 10
+	for cx, cy, rx, ry in partes:
+		b = len(v); v.append(B(*h(cx, cy, frente(cx, cy) + sobe)))
+		for a in range(1, A + 1):
+			for i in range(N):
+				t = 2 * math.pi * i / N; x = cx + rx * a / A * math.cos(t); y = cy + ry * a / A * math.sin(t)
+				v.append(B(*h(x, y, frente(x, y) + sobe)))
+		q = lambda a, i: b + 1 + (a - 1) * N + i % N
+		f += [(b, q(1, i), q(1, i + 1)) for i in range(N)]
+		f += [(q(a, i), q(a + 1, i), q(a + 1, i + 1), q(a, i + 1)) for a in range(1, A) for i in range(N)]
+	return objeto("x", v, f)
+def objeto(nome, v, f):
+	m = bpy.data.meshes.new(nome); m.from_pydata(v, [], f); o = bpy.data.objects.new(nome, m); cena.collection.objects.link(o)
+	bpy.ops.object.select_all(action="DESELECT"); ativo.active = o; o.select_set(True); bpy.ops.object.shade_smooth()
+	return o
+
+# ---------- salva ----------
+def salva(nome):
+	print("triângulos:", sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons))
+	bpy.ops.wm.save_as_mainfile(filepath=AQUI + "/" + nome + ".blend", compress=True)
+	bpy.ops.export_scene.gltf(filepath=AQUI + "/" + nome + ".glb", export_format="GLB", export_animations=False,
+		export_vertex_color="ACTIVE", export_all_vertex_colors=True)

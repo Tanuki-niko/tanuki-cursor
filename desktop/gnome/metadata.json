@@ -1,0 +1,7 @@
+{
+  "uuid": "tanuki-cursor@tanuki-niko.github.io",
+  "name": "Tanuki Cursor",
+  "description": "Tells the tanuki-cursor program where the pointer is and hides the arrow while the tanuki is on screen. Does nothing by itself.",
+  "url": "https://github.com/Tanuki-niko/tanuki-cursor",
+  "shell-version": ["45", "46", "47", "48", "49", "50"]
+}

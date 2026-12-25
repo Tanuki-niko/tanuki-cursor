@@ -50,7 +50,7 @@ static void die(const char *m) {
 	F(PFNGLGETPROGRAMIVPROC, glGetProgramiv) F(PFNGLUSEPROGRAMPROC, glUseProgram) \
 	F(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) F(PFNGLUNIFORM1FPROC, glUniform1f) \
 	F(PFNGLUNIFORM2FPROC, glUniform2f) F(PFNGLUNIFORM3FPROC, glUniform3f) F(PFNGLUNIFORM4FPROC, glUniform4f) \
-	F(PFNGLUNIFORM4FVPROC, glUniform4fv) F(PFNGLGENFRAMEBUFFERSPROC, glGenFramebuffers) \
+	F(PFNGLUNIFORM4FVPROC, glUniform4fv) F(PFNGLUNIFORM3FVPROC, glUniform3fv) F(PFNGLGENFRAMEBUFFERSPROC, glGenFramebuffers) \
 	F(PFNGLBINDFRAMEBUFFERPROC, glBindFramebuffer) F(PFNGLGENRENDERBUFFERSPROC, glGenRenderbuffers) \
 	F(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer) F(PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage) \
 	F(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
@@ -125,7 +125,7 @@ static void resize(UINT d) {
 
 // desenha com o chão sob o corpo em (x, y), em pixels da tela
 static void draw(const Pose *p, float yaw, double x, double y, float t, float pop, float load) {
-	Scene s; build(&s, *p, yaw);
+	Scene s; monta(&s, *p, yaw);
 	double fx = floor(x), fy = floor(y);
 	// a fração de pixel vai para o desenho: movimento lento não treme
 	desenha(&s, yaw, t, pop, 0 /* o ponto do mouse é o próprio cursor */, load, OX + (float)(x - fx), OY + (float)(y - fy));

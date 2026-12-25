@@ -54,7 +54,17 @@ Para compilar no Linux, com o `mingw-w64`: `make windows`
 Funciona no **KDE Plasma** e no **GNOME**, em Wayland ou X11, e no **Cinnamon**, **XFCE**, **MATE** e
 outros ambientes em X11. Em X11, a composição de janelas precisa estar ligada.
 
-Primeiro, os pacotes para compilar:
+No **Arch, CachyOS e Manjaro** há um pacote, para esses ambientes e para o MangoWM. Ele também já deixa prontas as
+[reações a cliques](#reações-a-cliques-opcional):
+
+```sh
+git clone https://github.com/Tanuki-niko/tanuki-cursor
+cd tanuki-cursor/aur
+makepkg -si
+```
+
+Se você já usou `make install` ou `make install-desktop`, rode antes o `make uninstall` correspondente. Nos outros
+sistemas, ou para compilar à mão, comece pelos pacotes de compilação:
 
 ```sh
 # Debian, Ubuntu, Mint
@@ -120,9 +130,10 @@ Para abrir junto com o mango e ligar ou desligar com Super+T, ponha na configura
 ```ini
 exec_once = /home/SEU_USUARIO/.local/bin/tanuki-cursor
 bind = SUPER, t, spawn, /home/SEU_USUARIO/.local/bin/tanuki-cursor --alternar
+bind = SUPER+SHIFT, t, spawn, /home/SEU_USUARIO/.local/bin/tanuki-cursor --trocar
 ```
 
-Se você mudar o tamanho, use o mesmo nas duas linhas.
+Se você mudar o tamanho, use o mesmo em todas as linhas. Super+T chama ou manda embora, e Super+Shift+T troca o personagem.
 
 ## Reações a cliques (opcional)
 
@@ -144,9 +155,11 @@ Sem ela, o tanuki funciona igual, só não reage aos cliques.
 ```sh
 tanuki-cursor 0.6          # tamanho, de 0.3 a 4 (padrão: 0.8)
 tanuki-cursor --alternar   # liga; se já estiver ligado, sai pela borda e fecha
+tanuki-cursor --trocar     # próximo personagem
+tanuki-cursor --pasta      # abre a pasta de personagens
 tanuki-cursor --com-seta   # mantém a seta
 tanuki-cursor --fps        # mostra os quadros por segundo
-tanuki-cursor --modelo x.glb # outro personagem
+tanuki-cursor --modelo x.glb # este personagem, só desta vez
 pkill tanuki-cursor        # fecha e devolve a seta
 mmsg dispatch reload_config   # MangoWM: se a seta não voltar
 make uninstall             # MangoWM; nos outros: make uninstall-desktop
@@ -163,35 +176,46 @@ cursor do sistema; os que desenham o próprio cursor não são percebidos.
 
 ## Seu próprio personagem
 
-Os personagens são arquivos `.glb`. Tem um gatinho para testar:
-**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**. Todos ficam em [`personagens/`](personagens).
+Os personagens são arquivos `.glb`. Além do tanuki, tem um gatinho,
+**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**, e uma menina,
+**[hanako.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb)**. Todos ficam em [`personagens/`](personagens).
 
 - **Windows:** botão direito no ícone perto do relógio → **Trocar personagem...** e escolha o arquivo. O programa
   lembra dele da próxima vez, então deixe o arquivo no mesmo lugar. **Voltar ao tanuki** desfaz.
-- **Linux:** rode `tanuki-cursor --modelo arquivo.glb`.
+- **Linux:** abra **Tanuki Cursor: trocar personagem** no menu de aplicativos. A cada vez ele passa para o próximo, e a
+  escolha fica guardada. O gatinho e a Hanako já vêm instalados. Para colocar outro, ponha o `.glb` em
+  `~/.local/share/tanuki-cursor/characters`: ele aparece na hora, sem reiniciar nada. Se você salvar o arquivo de novo
+  pelo Blender, ele recarrega.
 
-Para fazer o seu, abra `personagens/gatinho/gatinho.blend` no Blender e mantenha a armação: o programa move os
-ossos pelo nome, então não precisa animar nada.
+Para fazer o seu, abra um destes no Blender e mantenha a armação: o programa move os ossos pelo nome, então não precisa
+animar nada.
+
+- **Um bicho, de quatro patas:** `personagens/gatinho/gatinho.blend`
+- **Uma pessoa, em pé:** `personagens/hanako-blender/hanako.blend`. Modele as mãos abertas: o programa fecha.
 
 1. Modele em cima do esqueleto, na mesma pose, sem mover nem renomear os ossos.
 2. Prenda o corpo com **Ctrl+P → Com pesos automáticos**. Prenda as peças da cabeça no osso `head`, e um
    chapéu ou folha no `hat`.
-3. Objetos com estes nomes só aparecem na hora certa: `eyes_open`, `eyes_closed`, `eyes_dizzy` e
-   `mouth_open`.
+3. Objetos com estes nomes só aparecem na hora certa: `eyes_open`, `eyes_closed`, `eyes_dizzy`,
+   `mouth_open`, `mouth_closed` e, para pessoas, `eyes_magic` (enquanto algo carrega).
 4. Para as cores, use a cor base do material ou um atributo de cor. Imagens de textura ainda não são lidas.
+   A cor de um material chamado `accent` vale para as estrelas e o efeito do clique.
 5. Exporte como **glTF Binary (.glb)**. Se pintou com atributo de cor, deixe as cores de vértice em *Active*.
 
-`modelos/tanuki.py` e `modelos/gatinho.py` montam os dois personagens por script:
+Os scripts em `modelos/` montam os três personagens:
 `blender -b -P modelos/tanuki.py`. Depois de mudar o tanuki, compile de novo: o modelo vai dentro do programa.
 
 ## Arquivos
 
 - `tanuki.c`: versão para o MangoWM
 - `desktop/`: versão para KDE, GNOME e ambientes em X11, com a extensão do GNOME
+- `personagem.h`: pasta de personagens e troca no Linux
+- `aur/`: pacote para Arch Linux
 - `mice.h`: leitura dos botões e da rolagem no Linux
 - `windows/`: versão Windows
 - `pet.h`: comportamento, igual em todas as versões
 - `pose.h`: esqueleto e poses
+- `pessoa.h`: o mesmo, para quem anda em pé
 - `modelos/`: o tanuki, em arquivo do Blender e `.glb`, e os scripts
 - `personagens/`: os outros personagens, e como mandar o seu
 - `modelo.h`: lê o `.glb`, liga os ossos à pose e desenha

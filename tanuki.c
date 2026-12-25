@@ -4,8 +4,9 @@
 // As patas da frente ficam no ponto do mouse e o corpo vem atrás. Tudo é
 // desenhado na GPU a cada quadro. A janela não tem área de entrada: os cliques
 // passam direto. A posição do mouse vem do socket do mango.
-// Uso: tanuki-cursor [tamanho] [--com-seta] [--fps] [--alternar]
+// Uso: tanuki-cursor [tamanho] [--com-seta] [--fps] [--alternar] [--trocar]
 // --alternar: se já estiver rodando, ele sai correndo pela borda da tela e fecha.
+// --trocar: passa para o próximo personagem (veja personagem.h).
 #define _GNU_SOURCE
 #include <EGL/egl.h>
 #include <errno.h>
@@ -77,6 +78,8 @@ static double now(void) {
 	struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
 	return t.tv_sec + t.tv_nsec / 1e9;
 }
+static bool pt; // idioma das mensagens
+#define T(p, e) (pt ? p : e)
 static void die(const char *m) { fprintf(stderr, "tanuki-cursor: %s\n", m); exit(1); }
 static void on_sig(int s) { (void)s; quit = 1; }
 static void on_toggle(int s) { (void)s; toggle = 1; }
@@ -347,13 +350,14 @@ static void gl_init(void) {
 	ed = eglGetDisplay((EGLNativeDisplayType)dpy);
 	if (!eglInitialize(ed, NULL, NULL) || !eglBindAPI(EGL_OPENGL_ES_API) ||
 		!eglChooseConfig(ed, ca, &ecfg, 1, &n) || n < 1 ||
-		!(ec = eglCreateContext(ed, ecfg, EGL_NO_CONTEXT, cx))) die("sem OpenGL ES 3");
+		!(ec = eglCreateContext(ed, ecfg, EGL_NO_CONTEXT, cx))) die(T("sem OpenGL ES 3", "no OpenGL ES 3"));
 }
 #include "gpu.h"
+#include "personagem.h"
 
 // desenha com o chão sob o corpo em (x, y), coordenadas globais
 static void draw(const Pose *p, float yaw, double x, double y, float t, float pop, float dot, float load, bool hide) {
-	Scene s; build(&s, *p, yaw);
+	Scene s; monta(&s, *p, yaw);
 	double fx = floor(x), fy = floor(y);
 	for (int i = 0; i < MAXOUT; i++) {
 		Out *o = &outs[i];
@@ -408,13 +412,19 @@ static bool pump(int ms) {
 int main(int argc, char **argv) {
 	mallopt(M_ARENA_MAX, 2); // o driver cria várias threads, cada uma guardaria memória
 	bool alternate = false; const char *modelo = NULL;
+	const char *lang = getenv("LC_ALL"); if (!lang || !*lang) lang = getenv("LC_MESSAGES");
+	if (!lang || !*lang) lang = getenv("LANG");
+	pt = lang && !strncmp(lang, "pt", 2);
 	for (int i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--com-seta") || !strcmp(argv[i], "--keep-arrow")) swap_arrow = false;
 		else if (!strcmp(argv[i], "--fps")) show_fps = true;
 		else if (!strcmp(argv[i], "--alternar") || !strcmp(argv[i], "--toggle")) alternate = true;
+		else if (!strcmp(argv[i], "--trocar") || !strcmp(argv[i], "--next")) proximo = 1;
+		else if (!strcmp(argv[i], "--pasta") || !strcmp(argv[i], "--folder")) return abre_pasta();
 		else if ((!strcmp(argv[i], "--modelo") || !strcmp(argv[i], "--model")) && i + 1 < argc) modelo = argv[++i];
 		else if (atof(argv[i]) >= .3 && atof(argv[i]) <= 4) scale = atof(argv[i]);
-		else die("uso: tanuki-cursor [tamanho de 0.3 a 4, padrão 0.8] [--com-seta] [--alternar] [--modelo arquivo.glb]");
+		else die(T("uso: tanuki-cursor [tamanho de 0.3 a 4, padrão 0.8] [--alternar] [--trocar] [--pasta] [--com-seta] [--fps] [--modelo arquivo.glb]",
+			"usage: tanuki-cursor [size from 0.3 to 4, default 0.8] [--toggle] [--next] [--folder] [--keep-arrow] [--fps] [--model file.glb]"));
 	}
 	measure();
 
@@ -423,24 +433,24 @@ int main(int argc, char **argv) {
 	int lf = open(lock, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
 	if (lf >= 0 && flock(lf, LOCK_EX | LOCK_NB) < 0) {
 		char b[32] = ""; // o arquivo travado guarda o pid de quem está rodando
-		if (alternate && read(lf, b, sizeof b - 1) > 0 && atoi(b) > 1) return kill(atoi(b), SIGUSR1) != 0;
-		die("já está rodando");
+		if ((alternate || proximo) && read(lf, b, sizeof b - 1) > 0 && atoi(b) > 1) return kill(atoi(b), proximo ? SIGUSR2 : SIGUSR1) != 0;
+		die(T("já está rodando", "already running"));
 	}
-	signal(SIGUSR1, on_toggle);
+	signal(SIGUSR1, on_toggle); signal(SIGUSR2, on_next);
 	if (lf >= 0 && ftruncate(lf, 0) == 0) dprintf(lf, "%d\n", (int)getpid());
 
 	double cx, cy;
 	for (int i = 0; i < 50 && !cursor(&cx, &cy); i++) usleep(100000); // o mango pode estar iniciando
-	if (!cursor(&cx, &cy)) die("não achei o mango (MANGO_INSTANCE_SIGNATURE)");
-	if (!(dpy = wl_display_connect(NULL))) die("sem Wayland");
+	if (!cursor(&cx, &cy)) die(T("não achei o mango (MANGO_INSTANCE_SIGNATURE)", "MangoWM not found (MANGO_INSTANCE_SIGNATURE)"));
+	if (!(dpy = wl_display_connect(NULL))) die(T("sem Wayland", "no Wayland"));
 	struct wl_registry *reg = wl_display_get_registry(dpy);
 	wl_registry_add_listener(reg, &reg_l, NULL);
 	wl_display_roundtrip(dpy);
-	if (!comp || !subcomp || !shm || !shell || !xom) die("faltam protocolos do Wayland");
-	if (modelo && !ler_modelo(fopen(modelo, "rb"))) die(erro);
+	if (!comp || !subcomp || !shm || !shell || !xom) die(T("faltam protocolos do Wayland", "missing Wayland protocols"));
+	personagem_inicio(modelo);
 	gl_init();
 	int bf = memfd_create("blank", MFD_CLOEXEC);
-	if (bf < 0 || ftruncate(bf, 4) < 0) die("sem memória");
+	if (bf < 0 || ftruncate(bf, 4) < 0) die(T("sem memória", "out of memory"));
 	struct wl_shm_pool *bp = wl_shm_create_pool(shm, bf, 4);
 	blank = wl_shm_pool_create_buffer(bp, 0, 1, 1, 4, WL_SHM_FORMAT_ARGB8888);
 	wl_shm_pool_destroy(bp); close(bf);
@@ -467,6 +477,7 @@ int main(int argc, char **argv) {
 		double ox = hx, oy = hy;
 		cursor(&cx, &cy);
 		if (toggle) { toggle = 0; if (fase == SAI) fase = ENTRA; else { fase = SAI; restore(); } }
+		if (proximo) personagem_vigia();
 		if (hide && fase == SAI) break;
 		if (fase == NORMAL || hide) { hx = cx; hy = cy; if (fase == ENTRA) fase = NORMAL; }
 		else {
@@ -494,9 +505,9 @@ int main(int argc, char **argv) {
 		static double nexttop;
 		if (!hide && t >= nexttop) { nexttop = t + .1; if (covered()) raise_all(); }
 		if (t >= nextslow) {
-			nextslow = t + 1; find_mice();
+			nextslow = t + 1; find_mice(); if (!proximo) personagem_vigia();
 			static int sec; if (++sec == 3) malloc_trim(0); // devolve o que o driver usou para compilar
-			if (show_fps) { fprintf(stderr, "%d quadros/s\n", nframes); nframes = 0; }
+			if (show_fps) { fprintf(stderr, "%d fps\n", nframes); nframes = 0; }
 			bool h = fullscreen();
 			if (h != hide) { hide = h; if (fase == NORMAL) arrow(hide); }
 			else if (read_conf() && !hide && fase == NORMAL) arrow(false);

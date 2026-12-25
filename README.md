@@ -56,7 +56,17 @@ To build it on Linux with `mingw-w64`: `make windows`
 Works on **KDE Plasma** and **GNOME**, on Wayland or X11, and on **Cinnamon**, **XFCE**, **MATE** and
 other desktops on X11. On X11, window compositing must be on.
 
-First, the build packages:
+On **Arch, CachyOS and Manjaro** there is a package, for these desktops and for MangoWM. It also sets up the
+[click reactions](#click-reactions-optional):
+
+```sh
+git clone https://github.com/Tanuki-niko/tanuki-cursor
+cd tanuki-cursor/aur
+makepkg -si
+```
+
+If you already used `make install` or `make install-desktop`, run the matching `make uninstall` first. On other
+systems, or to build it by hand, start with the build packages:
 
 ```sh
 # Debian, Ubuntu, Mint
@@ -116,15 +126,16 @@ make install          # installs to ~/.local
 setsid -f tanuki-cursor
 ```
 
-To start it with Mango and toggle it with Super+T, add this to your Mango config. Use the full path,
-since `~/.local/bin` may not be in Mango's `PATH`:
+To start it with Mango, toggle it with Super+T and change characters with Super+Shift+T, add this to your
+Mango config. Use the full path, since `~/.local/bin` may not be in Mango's `PATH`:
 
 ```ini
 exec_once = /home/YOUR_USER/.local/bin/tanuki-cursor
 bind = SUPER, t, spawn, /home/YOUR_USER/.local/bin/tanuki-cursor --toggle
+bind = SUPER+SHIFT, t, spawn, /home/YOUR_USER/.local/bin/tanuki-cursor --next
 ```
 
-If you change the size, use the same one on both lines.
+If you change the size, use the same one on every line.
 
 ### Click reactions (optional)
 
@@ -146,9 +157,11 @@ works the same but doesn't react to clicks or scrolling.
 ```sh
 tanuki-cursor 0.6          # size, from 0.3 to 4 (default: 0.8)
 tanuki-cursor --toggle     # toggle: starts it, or sends it off the screen
+tanuki-cursor --next       # next character
+tanuki-cursor --folder     # open the characters folder
 tanuki-cursor --keep-arrow # keep the arrow visible
 tanuki-cursor --fps        # print frames per second
-tanuki-cursor --model x.glb # another character
+tanuki-cursor --model x.glb # this character, just this once
 pkill tanuki-cursor        # quit and restore the arrow
 mmsg dispatch reload_config   # MangoWM: if the arrow doesn't come back
 make uninstall             # MangoWM; elsewhere: make uninstall-desktop
@@ -164,30 +177,39 @@ contents are captured. Programs that draw their own cursor go unnoticed.
 
 ## Your own character
 
-Characters are `.glb` files. There is a kitten to try:
-**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**. All of them are in [`personagens/`](personagens).
+Characters are `.glb` files. Besides the tanuki there are a kitten,
+**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**, and a girl,
+**[hanako.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb)**. All of them are in [`personagens/`](personagens).
 
 - **Windows:** right-click the icon near the clock → **Change character...** and pick the file. It is remembered
   the next time, so keep the file where it is. **Back to the tanuki** undoes it.
-- **Linux:** run `tanuki-cursor --model file.glb`.
+- **Linux:** open **Tanuki Cursor: change character** in the applications menu. Each time, it goes to the next one,
+  and the choice is remembered. The kitten and Hanako are already installed. To add another, put its `.glb` in
+  `~/.local/share/tanuki-cursor/characters`: it shows up right away, with no restart. If you save the file again from
+  Blender, it is reloaded.
 
-To make yours, open `personagens/gatinho/gatinho.blend` in Blender and keep the armature: the program moves the
-bones by name, so there is nothing to animate.
+To make yours, open one of these in Blender and keep the armature: the program moves the bones by name, so there is
+nothing to animate.
+
+- **An animal, on four legs:** `personagens/gatinho/gatinho.blend`
+- **A person, on two legs:** `personagens/hanako-blender/hanako.blend`. Model the hands open: the program closes them.
 
 1. Model over the skeleton, in the same pose, without moving or renaming the bones.
 2. Attach the body with **Ctrl+P → With Automatic Weights**. Attach the head pieces to the `head` bone,
    and a hat or leaf to `hat`.
-3. Objects with these names only show up at the right time: `eyes_open`, `eyes_closed`, `eyes_dizzy` and
-   `mouth_open`.
+3. Objects with these names only show up at the right time: `eyes_open`, `eyes_closed`, `eyes_dizzy`,
+   `mouth_open`, `mouth_closed` and, for people, `eyes_magic` (while something loads).
 4. For colours, use the material's base colour or a colour attribute. Image textures are not read yet.
+   The colour of a material named `accent` is used for the stars and the click effect.
 5. Export as **glTF Binary (.glb)**. If you painted with a colour attribute, set vertex colours to *Active*.
 
-`modelos/tanuki.py` and `modelos/gatinho.py` build the two characters by script:
+The scripts in `modelos/` build the three characters:
 `blender -b -P modelos/tanuki.py`. After changing the tanuki, build the program again: the model goes inside it.
 
 ## Files
 
 - `pose.h`: skeleton and poses
+- `pessoa.h`: the same, for characters on two legs
 - `pet.h`: behaviour, shared by all versions
 - `modelos/`: the tanuki, as a Blender file and `.glb`, and the scripts
 - `personagens/`: the other characters, and how to send yours
@@ -196,6 +218,8 @@ bones by name, so there is nothing to animate.
 - `gpu.h`: puts it all together on the GPU
 - `tanuki.c`: MangoWM version
 - `desktop/`: version for KDE, GNOME and X11 desktops, with the GNOME extension
+- `personagem.h`: characters folder and switching on Linux
+- `aur/`: package for Arch Linux
 - `mice.h`: reads mouse buttons and scrolling on Linux
 - `windows/`: Windows version
 

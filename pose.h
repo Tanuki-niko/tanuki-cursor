@@ -45,6 +45,7 @@ typedef struct {
 	float zzz, stars;
 	float tumble;                // bolinha rolando
 	float lift, lspin;           // folha flutuando e girando
+	float magic, grip[2];        // só gente: círculo mágico; mãos, 0 abertas e 1 fechadas
 } Pose;
 #define NP ((int)(sizeof(Pose) / sizeof(float)))
 
@@ -242,12 +243,16 @@ static Pose dizzy(float c, float dir) {
 // ---------- geometria ----------
 #define NPRIM 18
 enum { FUR, DARK, TAIL };
+// os ossos de cada personagem; os nomes estão em modelo.h
+enum { O_HIPS, O_CHEST, O_BELLY, O_HEAD, O_HAT, O_LEG, O_TAIL = O_LEG + 12, O_ARM = O_TAIL + 4, NOSSO = O_ARM + 18 };
+typedef struct { M m; V o; } Osso; // ponto = o + m * p
 typedef struct { V a, b; float ra, rb; int mat; float blend; } Prim; // cone arredondado
 typedef struct {
 	Prim p[NPRIM]; int n;
 	V hc; M hm, lm; V lc;           // cabeça e folha
 	V pel, chest, right, up;        // para pintar a barriga
 	V tip, tailroot;
+	Osso o[NOSSO]; V magic;         // só gente: ossos já prontos e o centro do círculo mágico
 	Pose ps;
 } Scene;
 

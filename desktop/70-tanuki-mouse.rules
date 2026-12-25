@@ -1,0 +1,2 @@
+# Deixa quem está usando o computador ler os botões e a rodinha do mouse. Teclados ficam de fora.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT_KEYBOARD}!="1", TAG+="uaccess"

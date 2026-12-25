@@ -20,14 +20,16 @@
 
 // 1 metro no Blender = 10 unidades daqui
 #define ESCALA 10.f
-enum { O_HIPS, O_CHEST, O_BELLY, O_HEAD, O_HAT, O_LEG, O_TAIL = O_LEG + 12, NOSSO = O_TAIL + 4 };
 static const char *OSSO[NOSSO] = {"hips", "chest", "belly", "head", "hat",
 	"front_leg.L", "front_shin.L", "front_foot.L", "front_leg.R", "front_shin.R", "front_foot.R",
 	"back_leg.L", "back_shin.L", "back_foot.L", "back_leg.R", "back_shin.R", "back_foot.R",
-	"tail_1", "tail_2", "tail_3", "tail_4"};
+	"tail_1", "tail_2", "tail_3", "tail_4",
+	// só gente
+	"arm.L", "forearm.L", "hand.L", "fingers_1.L", "fingers_2.L", "thumb.L", "leg.L", "shin.L", "foot.L",
+	"arm.R", "forearm.R", "hand.R", "fingers_1.R", "fingers_2.R", "thumb.R", "leg.R", "shin.R", "foot.R"};
 // Objetos com estes nomes só aparecem na hora certa
-enum { P_SEMPRE, P_OPEN, P_CLOSED, P_DIZZY, P_MOUTH, NPARTE };
-static const char *PARTE[NPARTE] = {"", "eyes_open", "eyes_closed", "eyes_dizzy", "mouth_open"};
+enum { P_SEMPRE, P_OPEN, P_CLOSED, P_DIZZY, P_MOUTH, P_SHUT, P_MAGIC, NPARTE };
+static const char *PARTE[NPARTE] = {"", "eyes_open", "eyes_closed", "eyes_dizzy", "mouth_open", "mouth_closed", "eyes_magic"};
 
 typedef struct { float p[3], n[3]; uint8_t cor[2][4], j[4]; float w[4]; } Vert;
 typedef struct { int first, count, part; } Peca;
@@ -35,9 +37,11 @@ static struct {
 	GLuint prog, vao, vbo, ibo, fbo, msfbo, tex, mscor, msprof;
 	GLint ubo, uo, umodo; int w, h;
 	Vert *v; uint32_t *i; int nv, ni, npeca; Peca peca[64];
+	bool magia; // tem olhos para quando carrega
+	float cor[3]; // a das estrelas e do clique
 } Mod;
 // o que está sendo lido: só vai para Mod se o arquivo inteiro prestar
-static struct { Vert *v; uint32_t *i; int nv, ni, npeca; Peca peca[64]; } Ler;
+static struct { Vert *v; uint32_t *i; int nv, ni, npeca; Peca peca[64]; bool gente, magia; float cor[3]; } Ler;
 static jmp_buf volta; static const char *erro;
 static void falha(const char *m) { erro = m; longjmp(volta, 1); }
 
@@ -144,8 +148,10 @@ static void ler(const uint8_t *b, long n) {
 			for (J *o = jn->kid; o && k < 256; o = o->next, k++) {
 				int id = nome(jget(jat(jget(g, "nodes"), (int)o->num), "name"), OSSO, NOSSO);
 				mapa[k] = id < 0 ? O_HIPS : id; nosso += id >= 0;
+				if (id == O_ARM + 2) Ler.gente = true;
 			}
 			int part = nome(jget(no, "name"), PARTE, NPARTE); if (part < 0) part = P_SEMPRE;
+			if (part == P_MAGIC) Ler.magia = true;
 			if (jget(me, "primitives")) for (J *pr = jget(me, "primitives")->kid; pr; pr = pr->next) {
 				if (jint(pr, "mode", 4) != 4) continue;
 				J *at = jget(pr, "attributes");
@@ -155,7 +161,8 @@ static void ler(const uint8_t *b, long n) {
 				if (!P.p || !N.p || !Jo.p || !W.p || !I.p || P.comp != 3 || N.comp != 3 || Jo.comp != 4 || W.comp != 4 ||
 					(C.p && (C.comp < 3 || C.n < P.n)) || (D.p && (D.comp < 3 || D.n < P.n)) || N.n < P.n || Jo.n < P.n || W.n < P.n || Ler.npeca == 64) ruim();
 				if (passo) {
-					J *cor = jget(jget(jat(jget(g, "materials"), jint(pr, "material", -1)), "pbrMetallicRoughness"), "baseColorFactor");
+					J *mt = jat(jget(g, "materials"), jint(pr, "material", -1)), *cor = jget(jget(mt, "pbrMetallicRoughness"), "baseColorFactor");
+					if (cor && jeq(jget(mt, "name"), "accent")) for (int x = 0; x < 3; x++) { J *q = jat(cor, x); if (q) Ler.cor[x] = srgb(q->num) / 255.f; }
 					for (int i = 0; i < P.n; i++) {
 						Vert *o = &Ler.v[nv + i]; float s = 0;
 						for (int x = 0; x < 3; x++) {
@@ -188,13 +195,14 @@ static void ler(const uint8_t *b, long n) {
 // Troca o personagem. Se o arquivo não prestar, fica o que estava e erro diz por quê
 static bool ler_glb(const uint8_t *b, long n) {
 	memset(&Ler, 0, sizeof Ler); erro = NULL;
+	Ler.cor[0] = .949f; Ler.cor[1] = .714f; Ler.cor[2] = .192f;
 	if (!setjmp(volta)) ler(b, n);
 	while (jbloco) { J *a = jbloco->next; free(jbloco); jbloco = a; }
 	jusado = 512;
 	if (erro) { free(Ler.v); free(Ler.i); return false; }
 	free(Mod.v); free(Mod.i);
 	Mod.v = Ler.v; Mod.i = Ler.i; Mod.nv = Ler.nv; Mod.ni = Ler.ni; Mod.npeca = Ler.npeca;
-	memcpy(Mod.peca, Ler.peca, sizeof Mod.peca);
+	memcpy(Mod.peca, Ler.peca, sizeof Mod.peca); Mod.magia = Ler.magia; memcpy(Mod.cor, Ler.cor, sizeof Mod.cor); gente = Ler.gente;
 	return true;
 }
 static bool ler_modelo(FILE *f) {
@@ -219,13 +227,14 @@ extern const uint8_t tanuki_glb[], tanuki_fim[];
 
 // ---------- ossos ----------
 #define PANCA 4.3f
-typedef struct { M m; V o; } Osso; // ponto = o + m * p
 static Osso cone(V a, V b, V lado) { // y vai de a até b, com o comprimento de verdade
 	V y = sub(b, a); float l = len(y) + 1e-4f; V d = mul(y, 1 / l);
 	V x = norm(sub(lado, mul(d, dot(lado, d))));
 	return (Osso){{{x, y, cross(x, d)}}, a};
 }
 static void ossos(const Scene *s, Osso *o) {
+	for (int i = 0; i < NOSSO; i++) o[i] = (Osso){{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}, {0, 0, 0}};
+	if (gente) { for (int i = 0; i < NOSSO; i++) if (dot(s->o[i].m.c[1], s->o[i].m.c[1]) > 0) o[i] = s->o[i]; return; }
 	// o corpo estica entre o quadril e o peito, sem achatar as pontas
 	Osso c = cone(s->p[0].a, s->p[0].b, s->right); o[O_BELLY] = c;
 	c.m.c[1] = norm(c.m.c[1]); o[O_HIPS] = c; c.o = s->p[0].b; o[O_CHEST] = c;
@@ -246,7 +255,7 @@ static void modelo_gl(void) {
 	static const char VS[] = "#version\nprecision highp float;\n"
 		"layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c;\n"
 		"layout(location=3) in vec4 j; layout(location=4) in vec4 w; layout(location=5) in vec4 c2;\n"
-		"uniform vec4 BO[63]; uniform vec4 cam; uniform vec2 modo;\n" // cam: escala x, y e deslocamento
+		"uniform vec4 BO[117]; uniform vec4 cam; uniform vec2 modo;\n" // cam: escala x, y e deslocamento
 		"out vec3 no, co;\n"
 		"void main() { vec4 a = vec4(0.), b = a, d = a;\n"
 		"for (int i = 0; i < 4; i++) { int k = int(j[i]) * 3; a += w[i] * BO[k]; b += w[i] * BO[k+1]; d += w[i] * BO[k+2]; }\n"
@@ -300,8 +309,12 @@ static void modelo_desenha(const Scene *s, float ox, float oy) {
 		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, Mod.msprof);
 		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) die("a placa não aceitou o desenho do modelo");
 	}
-	static Osso rest[NOSSO]; static bool pronto; Osso o[NOSSO]; float B[NOSSO * 3][4];
-	if (!pronto) { Scene r; build(&r, stand(), 0); ossos(&r, rest); for (int i = 0; i < NOSSO; i++) rest[i] = inverso(rest[i]); pronto = true; }
+	static Osso rest[NOSSO]; static int pronto = -1; Osso o[NOSSO]; float B[NOSSO * 3][4];
+	if (pronto != gente) { // a pose em que o modelo foi feito: gente fica com as mãos abertas
+		Scene r; Pose p = gente ? g_stand() : stand(); p.grip[0] = p.grip[1] = 0; monta(&r, p, 0); ossos(&r, rest);
+		for (int i = 0; i < NOSSO; i++) rest[i] = inverso(rest[i]);
+		pronto = gente;
+	}
 	ossos(s, o);
 	for (int i = 0; i < NOSSO; i++) {
 		M m = mm(o[i].m, rest[i].m); V t = add(o[i].o, mv(o[i].m, rest[i].o));
@@ -316,11 +329,12 @@ static void modelo_desenha(const Scene *s, float ox, float oy) {
 	glUniform4fv(Mod.ubo, NOSSO * 3, B[0]);
 	glUniform4f(Mod.uo, 2 * PX / FW, 2 * PX / FH, 2 * ox / FW - 1, 1 - 2 * oy / FH);
 	glBindVertexArray(Mod.vao);
-	const Pose *p = &s->ps; int olho = fabsf(p->dizzy) > .5f ? P_DIZZY : p->eye > .4f ? P_OPEN : P_CLOSED;
+	const Pose *p = &s->ps; int olho = fabsf(p->dizzy) > .5f ? P_DIZZY : p->eye <= .4f ? P_CLOSED : p->magic > .5f && Mod.magia ? P_MAGIC : P_OPEN;
+	int boca = olho == P_DIZZY ? 0 : p->mouth > .3f ? P_MOUTH : P_SHUT;
 	for (int i = 0; i < Mod.npeca; i++) {
 		Peca *q = &Mod.peca[i];
-		if (q->part == P_SEMPRE || q->part == olho || (q->part == P_MOUTH && p->mouth > .3f)) {
-			glUniform2f(Mod.umodo, sstep(.3f, .7f, p->upright), q->part != P_SEMPRE); // olhos e boca não têm sombra
+		if (q->part == P_SEMPRE || q->part == olho || q->part == boca || (!gente && q->part == P_MOUTH && p->mouth > .3f)) {
+			glUniform2f(Mod.umodo, gente ? 0 : sstep(.3f, .7f, p->upright), q->part != P_SEMPRE); // olhos e boca não têm sombra
 			glDrawElements(GL_TRIANGLES, q->count, GL_UNSIGNED_INT, (void *)(q->first * sizeof(uint32_t)));
 		}
 	}

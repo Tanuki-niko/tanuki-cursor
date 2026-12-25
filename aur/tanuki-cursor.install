@@ -1,0 +1,13 @@
+post_install() {
+	udevadm control --reload 2>/dev/null
+	udevadm trigger --subsystem-match=input --action=change 2>/dev/null
+	echo '==> Open "Tanuki Cursor" from your applications menu, or run: tanuki-cursor'
+	echo '==> MangoWM: add "exec_once = tanuki-cursor" to your config to start it at login'
+	echo '==> GNOME on Wayland: log out and back in, then run:'
+	echo '    gnome-extensions enable tanuki-cursor@tanuki-niko.github.io'
+	echo '==> A udev rule lets the logged-in user read mouse buttons and scrolling, mice only.'
+	echo '    To turn it off: sudo ln -s /dev/null /etc/udev/rules.d/70-tanuki-mouse.rules'
+}
+post_upgrade() {
+	udevadm control --reload 2>/dev/null
+}

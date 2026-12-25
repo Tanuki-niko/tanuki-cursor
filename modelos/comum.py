@@ -2,11 +2,12 @@
 # Copyright (C) 2026 Tanuki-niko
 # Esqueleto e ferramentas para montar personagens no Blender por script.
 import bpy, bmesh, math, os, warnings
+import numpy as np
 warnings.simplefilter("ignore")
 from mathutils import Vector as Vec
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
-OSSOS = { # nome: (começo, fim), em unidades do programa: x = esquerda do bicho, y = cima, z = frente
+BICHO = { # nome: (começo, fim), em unidades do programa: x = esquerda do bicho, y = cima, z = frente
 	"hips": ((0.0, 18.0, -11.0), (0.0, 18.25, -1.0)),
 	"chest": ((0.0, 18.25, -1.0), (0.0, 18.5, 9.0)),
 	"belly": ((0, 9, -4), (0, 5, -4)), # estufa quando ele fica em pé
@@ -29,6 +30,35 @@ OSSOS = { # nome: (começo, fim), em unidades do programa: x = esquerda do bicho
 	"head": ((0, 32, 18), (0, 45, 18)),
 	"hat": ((0, 45.2, 19), (0, 51, 19)),
 }
+GENTE = { # quem anda em pé: braços ao lado do corpo e mãos abertas
+	"hips": ((0.00, 18.50, 0.00), (0.00, 28.00, 0.00)),
+	"chest": ((0.00, 28.00, 0.00), (0.00, 33.00, 0.00)),
+	"head": ((0.00, 42.00, 1.00), (0.00, 55.00, 1.00)),
+	"hat": ((0.00, 55.60, 2.00), (0.00, 67.60, 2.00)),
+	"tail_1": ((0.00, 18.50, -5.00), (2.63, 23.61, -9.82)),
+	"tail_2": ((2.63, 23.61, -9.82), (4.88, 29.80, -13.41)),
+	"tail_3": ((4.88, 29.80, -13.41), (6.50, 36.76, -15.68)),
+	"tail_4": ((6.50, 36.76, -15.68), (7.26, 44.16, -16.61)),
+	"arm.L": ((4.60, 26.80, 0.00), (15.50, 17.00, 3.00)),
+	"forearm.L": ((12.59, 19.62, 2.20), (15.50, 17.00, 3.00)),
+	"hand.L": ((15.50, 17.00, 3.00), (18.20, 14.58, 3.74)),
+	"fingers_1.L": ((18.39, 14.93, 4.19), (21.24, 12.19, 4.84)),
+	"fingers_2.L": ((21.24, 12.19, 4.84), (22.95, 9.31, 4.30)),
+	"thumb.L": ((17.08, 19.03, -0.10), (21.40, 18.51, -3.29)),
+	"leg.L": ((3.60, 15.50, 0.00), (3.80, 9.55, 1.00)),
+	"shin.L": ((3.80, 9.55, 1.00), (4.00, 3.60, 0.00)),
+	"foot.L": ((4.00, 3.60, 0.00), (4.00, 3.30, 2.99)),
+	"arm.R": ((-4.60, 26.80, 0.00), (-15.50, 17.00, 3.00)),
+	"forearm.R": ((-12.59, 19.62, 2.20), (-15.50, 17.00, 3.00)),
+	"hand.R": ((-15.50, 17.00, 3.00), (-18.20, 14.58, 3.74)),
+	"fingers_1.R": ((-18.39, 14.93, 4.19), (-21.24, 12.19, 4.84)),
+	"fingers_2.R": ((-21.24, 12.19, 4.84), (-22.95, 9.31, 4.30)),
+	"thumb.R": ((-17.08, 19.03, -0.10), (-21.40, 18.51, -3.29)),
+	"leg.R": ((-3.60, 15.50, 0.00), (-3.80, 9.55, 1.00)),
+	"shin.R": ((-3.80, 9.55, 1.00), (-4.00, 3.60, 0.00)),
+	"foot.R": ((-4.00, 3.60, 0.00), (-4.00, 3.30, 2.99)),
+}
+OSSOS = {}
 
 def B(x, y, z): # do programa para o Blender, onde z é para cima e a frente é -y
 	return Vec((x, -z, y)) / 10
@@ -42,12 +72,17 @@ ativo = bpy.context.view_layer.objects
 # ---------- esqueleto ----------
 arm = bpy.data.objects.new("skeleton", bpy.data.armatures.new("skeleton"))
 cena.collection.objects.link(arm); ativo.active = arm; arm.select_set(True)
-bpy.ops.object.mode_set(mode="EDIT")
-for n, (a, b) in OSSOS.items():
-	e = arm.data.edit_bones.new(n); e.head = B(*a); e.tail = B(*b)
-	e.use_deform = n not in ("head", "hat", "belly")
-bpy.ops.object.mode_set(mode="OBJECT")
 arm.show_in_front = True
+H = Vec((0, 0, 0)) # o centro da cabeça
+def esqueleto(ossos):
+	OSSOS.clear(); OSSOS.update(ossos); H[:] = OSSOS["head"][0]
+	ativo.active = arm; bpy.ops.object.mode_set(mode="EDIT")
+	for e in arm.data.edit_bones[:]: arm.data.edit_bones.remove(e)
+	for n, (a, b) in OSSOS.items():
+		e = arm.data.edit_bones.new(n); e.head = B(*a); e.tail = B(*b)
+		e.use_deform = n not in ("head", "hat", "belly")
+	bpy.ops.object.mode_set(mode="OBJECT")
+esqueleto(BICHO)
 
 # ---------- formas ----------
 def malha(nome, bolas, voxel, liso, menos=.3, incha=0):
@@ -80,6 +115,39 @@ def assenta(o, dist):
 			x -= g.x * k; y -= g.y * k; z -= g.z * k
 		vt.co = B(x, y, z)
 	o.data.update()
+def superficie(nome, dist, a, b, passo):
+	"""malha de quadrados onde dist(x, y, z) dá zero, dentro da caixa de a até b.
+	dist recebe vetores do numpy: calcula todos os pontos de uma vez"""
+	a = np.array(a, float); n = np.ceil((np.array(b) - a) / passo).astype(int) + 1
+	g = np.stack(np.meshgrid(*[a[k] + passo * np.arange(n[k]) for k in range(3)], indexing="ij"))
+	d = dist(*g); dentro = d < 0; soma = np.zeros((3, *(n - 1))); conta = np.zeros(n - 1)
+	cantos = [(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+	corte = lambda m, c: m[tuple(slice(c[k], n[k] - 1 + c[k]) for k in range(3))]
+	for c in cantos: # um ponto por cubo, na média de onde a superfície cruza as arestas
+		for e in range(3):
+			if c[e]: continue
+			f = list(c); f[e] = 1; da, db = corte(d, c), corte(d, f); cruza = (da < 0) != (db < 0)
+			t = np.where(cruza, da / np.where(cruza, da - db, 1), 0)
+			for k in range(3): soma[k] += np.where(cruza, c[k] + (t if k == e else 0), 0)
+			conta += cruza
+	usa = conta > 0; num = np.full(n - 1, -1); num[usa] = np.arange(usa.sum()); onde = np.argwhere(usa)
+	p = a + passo * (onde + (soma[:, usa] / conta[usa]).T); f = []
+	for e in range(3):
+		u, w = (e + 1) % 3, (e + 2) % 3; s = [slice(1, -1)] * 3; s[e] = slice(None, -1)
+		fim = [slice(1, -1)] * 3; fim[e] = slice(1, None); x, y = dentro[tuple(s)], dentro[tuple(fim)]
+		q = np.argwhere(x != y); vira = x[x != y]; q[:, u] += 1; q[:, w] += 1
+		un, wn = np.eye(3, dtype=int)[u], np.eye(3, dtype=int)[w]
+		f.append(np.where(vira[:, None], *(np.stack([num[tuple((q - z).T)] for z in o], 1) for o in ((un + wn, wn, 0 * un, un), (un + wn, un, 0 * un, wn)))))
+	for _ in range(4): # acerta os pontos na superfície
+		d0 = dist(*p.T); e = .02
+		gr = np.stack([dist(*(p + e * np.eye(3)[k]).T) - d0 for k in range(3)], 1) / e
+		p -= gr * np.clip(d0 / np.maximum((gr ** 2).sum(1), .3), -passo / 3, passo / 3)[:, None]
+	return objeto(nome, [B(*map(float, q)) for q in p], np.concatenate(f).tolist())
+def tira(o, dentro):
+	"""apaga as faces escondidas dentro de outra peça"""
+	bm = bmesh.new(); bm.from_mesh(o.data)
+	bmesh.ops.delete(bm, geom=[f for f in bm.faces if dentro(*P(f.calc_center_median()))], context="FACES")
+	bm.to_mesh(o.data); bm.free()
 def smin(a, b, k): # junta duas formas com uma curva suave
 	h = max(k - abs(a - b), 0) / k
 	return min(a, b) - h * h * k / 4
@@ -107,6 +175,7 @@ def mistura(a, b, t):
 	return tuple(x + (y - x) * t for x, y in zip(a, b))
 def manchas(o, qual, cores, em_pe=None):
 	"""pinta com bordas nítidas: qual(x, y, z) diz a mancha, e a malha é cortada na linha entre duas.
+	Onde qual() dá None a malha é apagada.
 	em_pe é a segunda pintura, que aparece quando ele se levanta"""
 	quais = lambda *p: (qual(*p), (em_pe or qual)(*p))
 	bm = bmesh.new(); bm.from_mesh(o.data)
@@ -125,12 +194,14 @@ def manchas(o, qual, cores, em_pe=None):
 		n = [v for v in f.verts if v in novos]
 		if len(n) == 2: bmesh.utils.face_split(f, *n)
 	bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+	bmesh.ops.delete(bm, geom=[f for f in bm.faces if quais(*P(f.calc_center_median()))[0] is None], context="FACES")
 	bm.verts.index_update()
 	for k in range(2 if em_pe else 1):
 		cam = bm.loops.layers.float_color.new(("Col", "Standing")[k])
 		for f in bm.faces:
 			cor = cores[quais(*P(f.calc_center_median()))[k]]
-			for l in f.loops: l[cam] = (*[x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in cor], 1)
+			for l in f.loops: # a cor pode ser uma função do lugar, para degradês
+				l[cam] = (*[x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in (cor(*P(l.vert.co)) if callable(cor) else cor)], 1)
 	bm.to_mesh(o.data); bm.free()
 	at = o.data.color_attributes; at.active_color_index = at.render_color_index = 0
 	o.data.materials.append(material(o.name, (1, 1, 1)))
@@ -165,7 +236,6 @@ def pesos_perto(o, ossos, inicio=.3):
 	na_armacao(o)
 
 # ---------- rosto ----------
-H = Vec(OSSOS["head"][0])
 def h(x, y, z): return (H.x + x, H.y + y, H.z + z)
 cab = None
 def rosto_em(o):
@@ -185,9 +255,9 @@ def peca(nome, partes):
 	o = bpy.context.object; o.name = o.data.name = nome; prende(o, "head")
 def traco(pts, r=.55, sobe=.25):
 	return [((x, y, frente(x, y) + sobe), (r, r, r)) for x, y in pts]
-def adesivo(partes, sobe=.12):
+def adesivo(partes, sobe=.12, N=32, A=10):
 	"""discos (x, y, raio x, raio y) colados na superfície do rosto"""
-	v, f = [], []; N, A = 32, 10
+	v, f = [], []
 	for cx, cy, rx, ry in partes:
 		b = len(v); v.append(B(*h(cx, cy, frente(cx, cy) + sobe)))
 		for a in range(1, A + 1):

@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include "pose.h"
+#include "pessoa.h"
 
 #define PIf 3.14159265f
 
@@ -44,6 +45,7 @@ typedef struct {
 
 static float wrapf(float a) { return atan2f(sinf(a), cosf(a)); }
 static float ease(float a, float b, float k, float dt) { return a + (b - a) * (1 - expf(-k * dt)); }
+static bool gente; // o personagem anda em pé
 static float rnd(float a, float b) { return a + (b - a) * (rand() / (float)RAND_MAX); }
 static float fr(float x) { return x - floorf(x); }
 static void go(Pet *p, int s) { if (p->state != s) { p->state = s; p->t = 0; if (s != S_GO) p->clk[s] = 0; } }
@@ -104,7 +106,8 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 	for (int b = 0; b < 2; b++) { // levanta, bate no ponto do clique, volta
 		float t = p->hit[b], sx = b ? 1 : -1, d = sstep(.07f, .125f, t);
 		float w = t < .2f ? sstep(0, .04f, t) : 1 - sstep(.2f, .42f, t);
-		V to = mixv(v(sx * 15, 31, 20), v(sx * 1.5f, 4.2f, 22.5f), d);
+		V to = gente ? mixv(v(sx * 15, 38, 9), v(sx * 1.8f, 8.5f, 14.5f), d)
+			: mixv(v(sx * 15, 31, 20), v(sx * 1.5f, 4.2f, 22.5f), d);
 		p->paw[b] = ease(p->paw[b], w, 48, dt);
 		p->pawpos[b] = mixv(p->pawpos[b], to, 1 - expf(-55 * dt));
 		hitmax = fmaxf(hitmax, d * (1 - sstep(.15f, .34f, t)));
@@ -160,12 +163,36 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 	p->look = ease(p->look, clampf(-wrapf(p->want - p->ang) * .55f, -.7f, .7f), 14, dt);
 }
 
+// o fim de blend() para quem anda em pé
+static Pose g_blend(const Pet *p, Pose r, float on) {
+	float lean = fmaxf(p->impact * on, p->grab); // inclina o corpo para alcançar o ponto
+	r.chest.y -= 2 * lean; r.chest.z += 4.5f * lean;
+	r.head.y -= 4 * lean; r.head.z += 5 * lean;
+	r.tail_side += .5f * p->grab * sinf(p->idle * 9);
+	r.hpitch += .16f * p->impact * on + .1f * p->grab;
+	for (int b = 0; b < 2; b++) { // espalma na patada, fecha ao segurar
+		float *g = &r.grip[b ? 0 : 1];
+		*g += (.05f - *g) * p->paw[b] * on; *g += (1 - *g) * p->grab;
+	}
+	// carregando: estende a mão e abre o círculo mágico; a outra fecha o punho
+	float up = p->load * (1 - p->grab);
+	r.foot[0] = mixv(r.foot[0], add(r.chest, v(7, 1, 15)), up * (1 - p->paw[1]));
+	r.grip[0] += (0 - r.grip[0]) * up; r.grip[1] += (1 - r.grip[1]) * up * (1 - p->paw[0]);
+	r.mouth += (.45f - r.mouth) * up;
+	r = lerp(r, g_ballp(), p->ball);
+	r.yoff += 3 * p->ball * fabsf(sinf(p->roll));
+	r.tumble = p->roll * sstep(0, .5f, p->ball);
+	r.magic = up * (1 - p->ball);
+	return r;
+}
+
 static Pose blend(const Pet *p) {
-	Pose g = lerp(idle(fr(p->idle / 2.4f)), walk(p->phase), p->gaitw);
-	g = lerp(g, run(p->phase), p->runw);
-	const Pose q[NS] = {g, sit(fr(p->clk[S_SIT] / 3.2f)), drum(fr(p->clk[S_DRUM] / .62f)),
-		nap(fr(p->clk[S_SLEEP] / 3.6f)), dizzy(p->clk[S_DIZZY], p->spindir < 0 ? -1 : 1),
-		stretch(p->clk[S_STRETCH]), wash(p->clk[S_WASH], cosf(p->ang) > 0 ? -1 : 1)};
+#define ACAO(f, ...) (gente ? g_##f(__VA_ARGS__) : f(__VA_ARGS__))
+	Pose g = lerp(ACAO(idle, fr(p->idle / 2.4f)), ACAO(walk, p->phase), p->gaitw);
+	g = lerp(g, ACAO(run, p->phase), p->runw);
+	const Pose q[NS] = {g, ACAO(sit, fr(p->clk[S_SIT] / 3.2f)), ACAO(drum, fr(p->clk[S_DRUM] / .62f)),
+		ACAO(nap, fr(p->clk[S_SLEEP] / 3.6f)), ACAO(dizzy, p->clk[S_DIZZY], p->spindir < 0 ? -1 : 1),
+		ACAO(stretch, p->clk[S_STRETCH]), ACAO(wash, p->clk[S_WASH], cosf(p->ang) > 0 ? -1 : 1)};
 	Pose r = {0}; float *o = (float *)&r, sum = 0;
 	for (int i = 0; i < NS; i++) sum += p->w[i];
 	for (int i = 0; i < NS; i++) for (int j = 0; j < NP; j++) o[j] += ((const float *)&q[i])[j] * p->w[i] / sum;
@@ -176,8 +203,9 @@ static Pose blend(const Pet *p) {
 	for (int b = 0; b < 2; b++) {
 		V *f = &r.foot[b ? 0 : 1]; float sx = b ? 1 : -1;
 		*f = mixv(*f, p->pawpos[b], p->paw[b] * on * (1 - p->grab));
-		*f = mixv(*f, v(sx * 3.6f, 4.6f, 21), p->grab);
+		*f = mixv(*f, gente ? v(sx * 5, 8, 15) : v(sx * 3.6f, 4.6f, 21), p->grab);
 	}
+	if (gente) return g_blend(p, r, on);
 	r.chest.y -= 1.6f * p->impact * on + 3 * p->grab; r.chest.z += 1.5f * p->impact * on;
 	r.head.y -= 2.4f * p->impact * on + 4.5f * p->grab; r.head.z += 1.6f * p->impact * on + 1.5f * p->grab;
 	r.pelvis.y += 2.5f * p->grab * p->w[S_GO] / sum;
@@ -195,6 +223,8 @@ static Pose blend(const Pet *p) {
 	r.lift += 9 * p->load * (1 - p->ball); r.lspin += p->lspin * p->load;
 	return r;
 }
+
+static void monta(Scene *s, Pose p, float yaw) { if (gente) g_build(s, p, yaw); else build(s, p, yaw); }
 
 // conta idas e voltas rápidas do mouse
 static bool shaken(double x, double t) {

@@ -8,7 +8,7 @@
 #endif
 
 static GLuint prog;
-static GLint uhc, upel, uchest, ufwdg, ufx, uorigin, upop, umira, uPX, uH;
+static GLint uhc, upel, uchest, ufwdg, ufx, uorigin, upop, umira, umagic, ugente, ucor, uPX, uH;
 
 static GLuint shader(GLenum k, const char *src) {
 	GLuint s = glCreateShader(k); GLint ok; char log[2048];
@@ -31,7 +31,7 @@ static void gl_program(const char *frag) {
 	glUseProgram(p);
 #define U(v, n) v = glGetUniformLocation(p, n)
 	U(uhc, "hc"); U(upel, "pel"); U(uchest, "chest"); U(ufwdg, "fwdg"); U(ufx, "fx");
-	U(uorigin, "origin"); U(upop, "pop"); U(umira, "mira"); U(uPX, "PX"); U(uH, "H");
+	U(uorigin, "origin"); U(upop, "pop"); U(umira, "mira"); U(umagic, "magic"); U(ugente, "gente"); U(ucor, "AMBER"); U(uPX, "PX"); U(uH, "H");
 	gl_size();
 }
 static void u3(GLint l, V a) { glUniform3f(l, a.x, a.y, a.z); }
@@ -44,5 +44,7 @@ static void desenha(const Scene *s, float yaw, float t, float pop, float dot, fl
 	glUniform2f(umira, dot, load);
 	glUniform3f(ufx, s->ps.zzz, s->ps.stars, t);
 	glUniform2f(uorigin, ox, oy);
+	glUniform4f(umagic, s->magic.x, s->magic.y, s->magic.z, s->ps.magic); glUniform1f(ugente, gente);
+	glUniform3fv(ucor, 1, Mod.cor);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 }

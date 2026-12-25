@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Tanuki Cursor: change character
+Name[pt_BR]=Tanuki Cursor: trocar personagem
+Comment=Next character, from the ones that came with it and the ones in your folder
+Comment[pt_BR]=Próximo personagem, entre os que vieram junto e os da sua pasta
+Exec=@BIN@/tanuki-cursor --next
+Icon=tanuki-cursor
+Categories=Utility;
+Actions=folder;
+
+[Desktop Action folder]
+Name=Open the characters folder
+Name[pt_BR]=Abrir a pasta de personagens
+Exec=@BIN@/tanuki-cursor --folder

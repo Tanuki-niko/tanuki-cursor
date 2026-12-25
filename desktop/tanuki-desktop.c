@@ -51,6 +51,7 @@ static double now(void) {
 }
 static void die(const char *m) { fprintf(stderr, "tanuki-cursor: %s\n", m); exit(1); }
 #include "../gpu.h"
+#include "../personagem.h"
 
 static void on_sig(int s) { (void)s; quit = 1; }
 static void on_toggle(int s) { (void)s; toggle = 1; }
@@ -314,7 +315,7 @@ static void show(bool on) {
 static int nframes;
 // desenha com o chão sob o corpo em (x, y), em pixels do X
 static void draw(const Pose *p, float yaw, double x, double y, float t, float pop, float dot, float load) {
-	Scene s; build(&s, *p, yaw);
+	Scene s; monta(&s, *p, yaw);
 	double fx = floor(x), fy = floor(y);
 	// a fração de pixel vai para o desenho: movimento lento não treme
 	desenha(&s, yaw, t, pop, dot, load, OX + (float)(x - fx), OY + (float)(y - fy));
@@ -361,20 +362,22 @@ int main(int argc, char **argv) {
 		if (!strcmp(argv[i], "--com-seta") || !strcmp(argv[i], "--keep-arrow")) swap_arrow = false;
 		else if (!strcmp(argv[i], "--fps")) fps = true;
 		else if (!strcmp(argv[i], "--alternar") || !strcmp(argv[i], "--toggle")) alternate = true;
+		else if (!strcmp(argv[i], "--trocar") || !strcmp(argv[i], "--next")) proximo = 1;
+		else if (!strcmp(argv[i], "--pasta") || !strcmp(argv[i], "--folder")) return abre_pasta();
 		else if ((!strcmp(argv[i], "--modelo") || !strcmp(argv[i], "--model")) && i + 1 < argc) modelo = argv[++i];
 		else if (atof(argv[i]) >= .3 && atof(argv[i]) <= 4) scale = atof(argv[i]);
-		else die(T("uso: tanuki-cursor [tamanho de 0.3 a 4, padrão 0.8] [--alternar] [--com-seta] [--fps] [--modelo arquivo.glb]",
-			"usage: tanuki-cursor [size from 0.3 to 4, default 0.8] [--toggle] [--keep-arrow] [--fps] [--model file.glb]"));
+		else die(T("uso: tanuki-cursor [tamanho de 0.3 a 4, padrão 0.8] [--alternar] [--trocar] [--pasta] [--com-seta] [--fps] [--modelo arquivo.glb]",
+			"usage: tanuki-cursor [size from 0.3 to 4, default 0.8] [--toggle] [--next] [--folder] [--keep-arrow] [--fps] [--model file.glb]"));
 	}
 	const char *rt = getenv("XDG_RUNTIME_DIR"); // uma cópia só
 	char lock[4096]; snprintf(lock, sizeof lock, "%s/tanuki-cursor.lock", rt ? rt : "/tmp");
 	int lf = open(lock, O_CREAT | O_RDWR | O_CLOEXEC, 0600);
 	if (lf >= 0 && flock(lf, LOCK_EX | LOCK_NB) < 0) {
 		char b[32] = "";
-		if (alternate && read(lf, b, sizeof b - 1) > 0 && atoi(b) > 1) return kill(atoi(b), SIGUSR1) != 0;
+		if ((alternate || proximo) && read(lf, b, sizeof b - 1) > 0 && atoi(b) > 1) return kill(atoi(b), proximo ? SIGUSR2 : SIGUSR1) != 0;
 		die(T("já está rodando", "already running"));
 	}
-	signal(SIGUSR1, on_toggle);
+	signal(SIGUSR1, on_toggle); signal(SIGUSR2, on_next);
 	if (lf >= 0 && ftruncate(lf, 0) == 0) dprintf(lf, "%d\n", (int)getpid());
 
 	const char *wl = getenv("WAYLAND_DISPLAY"), *type = getenv("XDG_SESSION_TYPE"), *de = getenv("XDG_CURRENT_DESKTOP");
@@ -388,7 +391,7 @@ int main(int argc, char **argv) {
 	}
 	if (!(X = XOpenDisplay(NULL))) die(mode == X11 ? T("sem servidor X", "no X server") : T("falta o XWayland", "XWayland is missing"));
 	measure();
-	if (modelo && !ler_modelo(fopen(modelo, "rb"))) die(erro);
+	personagem_inicio(modelo);
 	x_init();
 	if (mode == KDE) { read_theme(); kwin_load(); }
 	atexit(restore);
@@ -423,6 +426,7 @@ int main(int argc, char **argv) {
 			if (shown) XRaiseWindow(X, win);
 			if (slow == 12) malloc_trim(0); // devolve o que o driver usou para compilar
 			if (fps && slow % 4 == 0) { fprintf(stderr, "%d fps\n", nframes); nframes = 0; }
+			if (slow % 4 == 0) personagem_vigia();
 			if (slow % 40 == 0) period = 1 / refresh();
 		}
 		if (mode != X11) full = told.flags & 1;
@@ -431,6 +435,7 @@ int main(int argc, char **argv) {
 			presses[b] += d && !down[b]; down[b] = d;
 		}
 		if (toggle) { toggle = 0; if (fase == SAI) fase = ENTRA; else { fase = SAI; arrow(true); } }
+		if (proximo) personagem_vigia();
 		if (full) {
 			if (fase == SAI) break;
 			show(false); arrow(true);

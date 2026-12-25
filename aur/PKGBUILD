@@ -1,0 +1,26 @@
+# Maintainer: Tanuki-niko <69768015+Tanuki-niko@users.noreply.github.com>
+pkgname=tanuki-cursor
+pkgver=1.2
+pkgrel=1
+pkgdesc='A tiny 3D tanuki that replaces your mouse pointer, for MangoWM, KDE, GNOME and X11 desktops'
+arch=('x86_64')
+url='https://github.com/Tanuki-niko/tanuki-cursor'
+license=('GPL-3.0-or-later AND GPL-2.0-or-later')
+depends=('glibc' 'wayland' 'libglvnd' 'dbus' 'libx11' 'libxext' 'libxfixes' 'libxi' 'libxrandr' 'hicolor-icon-theme')
+makedepends=('wayland-protocols')
+optdepends=('libnotify: warnings on screen when a character cannot be opened'
+            'xdg-utils: open the characters folder')
+install=tanuki-cursor.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+	cd "$pkgname-$pkgver"
+	make all desktop CFLAGS="$CFLAGS $CPPFLAGS $LDFLAGS"
+}
+
+package() {
+	cd "$pkgname-$pkgver"
+	make install-system DESTDIR="$pkgdir" PREFIX=/usr CFLAGS="$CFLAGS $CPPFLAGS $LDFLAGS"
+	install -Dm644 README.md README.pt-BR.md -t "$pkgdir/usr/share/doc/$pkgname"
+}

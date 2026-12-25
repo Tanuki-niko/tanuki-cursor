@@ -388,7 +388,7 @@ int main(int argc, char **argv) {
 	}
 	if (!(X = XOpenDisplay(NULL))) die(mode == X11 ? T("sem servidor X", "no X server") : T("falta o XWayland", "XWayland is missing"));
 	measure();
-	if (modelo) ler_modelo(modelo);
+	if (modelo && !ler_modelo(fopen(modelo, "rb"))) die(erro);
 	x_init();
 	if (mode == KDE) { read_theme(); kwin_load(); }
 	atexit(restore);

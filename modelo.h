@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include <setjmp.h>
 #include "pose.h"
 
 // 1 metro no Blender = 10 unidades daqui
@@ -32,20 +33,27 @@ typedef struct { float p[3], n[3]; uint8_t cor[2][4], j[4]; float w[4]; } Vert;
 typedef struct { int first, count, part; } Peca;
 static struct {
 	GLuint prog, vao, vbo, ibo, fbo, msfbo, tex, mscor, msprof;
-	GLint ubo, uo, umodo; int w, h, npeca; Peca peca[64];
-	Vert *v; uint32_t *i; int nv, ni;
+	GLint ubo, uo, umodo; int w, h;
+	Vert *v; uint32_t *i; int nv, ni, npeca; Peca peca[64];
 } Mod;
+// o que está sendo lido: só vai para Mod se o arquivo inteiro prestar
+static struct { Vert *v; uint32_t *i; int nv, ni, npeca; Peca peca[64]; } Ler;
+static jmp_buf volta; static const char *erro;
+static void falha(const char *m) { erro = m; longjmp(volta, 1); }
 
 // ---------- JSON, só o necessário para o glTF ----------
 typedef struct J { char t; const char *s; int n; struct J *key, *kid, *next; double num; } J;
-static J *jnovo; static int jsobra;
+static J *jbloco; static int jusado = 512; // blocos de 512; o primeiro item aponta para o bloco anterior
 static const char *jp, *jfim; static int jfundo;
-static void ruim(void) { die(T("o arquivo .glb está incompleto ou não é aceito", "the .glb file is damaged or not supported")); }
+static void ruim(void) { falha(T("o arquivo .glb está incompleto ou não é aceito", "the .glb file is damaged or not supported")); }
 static void jws(void) { while (jp < jfim && (*jp == ' ' || *jp == '\n' || *jp == '\r' || *jp == '\t')) jp++; }
 static J *jval(void) {
 	jws(); if (jp >= jfim || jfundo > 60) ruim();
-	if (!jsobra) { jsobra = 512; if (!(jnovo = calloc(jsobra, sizeof(J)))) ruim(); }
-	J *j = jnovo++; jsobra--;
+	if (jusado == 512) {
+		J *b = calloc(512, sizeof(J)); if (!b) ruim();
+		b->next = jbloco; jbloco = b; jusado = 1;
+	}
+	J *j = &jbloco[jusado++];
 	j->t = *jp;
 	if (*jp == '{' || *jp == '[') {
 		char fim = *jp == '{' ? '}' : ']'; J **p = &j->kid; jp++; jfundo++;
@@ -118,24 +126,24 @@ static int nome(const J *j, const char **lista, int n) {
 	for (int i = 0; i < n; i++) if (jeq(j, lista[i])) return i;
 	return -1;
 }
-static void ler_glb(const uint8_t *b, long n) {
+static void ler(const uint8_t *b, long n) {
 	if (n < 28) ruim();
 	uint32_t h[5], c[2]; memcpy(h, b, 20);
-	if (h[0] != 0x46546C67 || h[1] != 2 || h[4] != 0x4E4F534A || h[3] > n - 28) die(T("o modelo precisa ser um .glb (glTF 2.0)", "the model must be a .glb file (glTF 2.0)"));
+	if (h[0] != 0x46546C67 || h[1] != 2 || h[4] != 0x4E4F534A || h[3] > n - 28) falha(T("o modelo precisa ser um .glb (glTF 2.0)", "the model must be a .glb file (glTF 2.0)"));
 	memcpy(c, b + 20 + h[3], 8);
 	if (c[1] != 0x004E4942 || c[0] > n - 28 - h[3]) ruim();
 	const uint8_t *bin = b + 28 + h[3];
-	jp = (char *)b + 20; jfim = jp + h[3]; J *g = jval();
+	jfundo = 0; jp = (char *)b + 20; jfim = jp + h[3]; J *g = jval();
 	for (int passo = 0; passo < 2; passo++) { // primeiro conta, depois copia
-		int nv = 0, ni = 0; Mod.npeca = 0;
+		int nv = 0, ni = 0, nosso = 0; Ler.npeca = 0;
 		if (jget(g, "nodes")) for (J *no = jget(g, "nodes")->kid; no; no = no->next) {
 			J *me = jat(jget(g, "meshes"), jint(no, "mesh", -1)), *sk = jat(jget(g, "skins"), jint(no, "skin", -1)), *jn = jget(sk, "joints");
 			if (!me) continue;
-			if (!jn) die(T("há um objeto sem armação no modelo: prenda todos com Ctrl+P", "an object in the model has no armature: parent them all with Ctrl+P"));
+			if (!jn) falha(T("há um objeto sem armação no modelo: prenda todos com Ctrl+P", "an object in the model has no armature: parent them all with Ctrl+P"));
 			uint8_t mapa[256] = {0}; int k = 0;
 			for (J *o = jn->kid; o && k < 256; o = o->next, k++) {
 				int id = nome(jget(jat(jget(g, "nodes"), (int)o->num), "name"), OSSO, NOSSO);
-				mapa[k] = id < 0 ? O_HIPS : id;
+				mapa[k] = id < 0 ? O_HIPS : id; nosso += id >= 0;
 			}
 			int part = nome(jget(no, "name"), PARTE, NPARTE); if (part < 0) part = P_SEMPRE;
 			if (jget(me, "primitives")) for (J *pr = jget(me, "primitives")->kid; pr; pr = pr->next) {
@@ -145,11 +153,11 @@ static void ler_glb(const uint8_t *b, long n) {
 				Acc C = acc(g, bin, c[0], jget(at, "COLOR_0")), D = acc(g, bin, c[0], jget(at, "COLOR_1")), Jo = acc(g, bin, c[0], jget(at, "JOINTS_0"));
 				Acc W = acc(g, bin, c[0], jget(at, "WEIGHTS_0")), I = acc(g, bin, c[0], jget(pr, "indices"));
 				if (!P.p || !N.p || !Jo.p || !W.p || !I.p || P.comp != 3 || N.comp != 3 || Jo.comp != 4 || W.comp != 4 ||
-					(C.p && (C.comp < 3 || C.n < P.n)) || (D.p && (D.comp < 3 || D.n < P.n)) || N.n < P.n || Jo.n < P.n || W.n < P.n || Mod.npeca == 64) ruim();
+					(C.p && (C.comp < 3 || C.n < P.n)) || (D.p && (D.comp < 3 || D.n < P.n)) || N.n < P.n || Jo.n < P.n || W.n < P.n || Ler.npeca == 64) ruim();
 				if (passo) {
 					J *cor = jget(jget(jat(jget(g, "materials"), jint(pr, "material", -1)), "pbrMetallicRoughness"), "baseColorFactor");
 					for (int i = 0; i < P.n; i++) {
-						Vert *o = &Mod.v[nv + i]; float s = 0;
+						Vert *o = &Ler.v[nv + i]; float s = 0;
 						for (int x = 0; x < 3; x++) {
 							J *q = jat(cor, x);
 							o->p[x] = num(P, i, x) * ESCALA; o->n[x] = num(N, i, x);
@@ -164,25 +172,41 @@ static void ler_glb(const uint8_t *b, long n) {
 					}
 					for (int i = 0; i < I.n; i++) {
 						uint32_t q = num(I, i, 0); if (q >= (uint32_t)P.n) ruim();
-						Mod.i[ni + i] = q + nv;
+						Ler.i[ni + i] = q + nv;
 					}
 				}
-				Mod.peca[Mod.npeca++] = (Peca){ni, I.n - I.n % 3, part};
-				if ((nv += P.n) > 400000 || (ni += I.n) > 2400000) die(T("modelo grande demais: diminua o número de triângulos", "the model is too big: use fewer triangles"));
+				Ler.peca[Ler.npeca++] = (Peca){ni, I.n - I.n % 3, part};
+				if ((nv += P.n) > 400000 || (ni += I.n) > 2400000) falha(T("modelo grande demais: diminua o número de triângulos", "the model is too big: use fewer triangles"));
 			}
 		}
-		if (!nv) die(T("não achei nenhuma malha no modelo", "no mesh found in the model"));
-		if (!passo && (!(Mod.v = calloc(nv, sizeof(Vert))) || !(Mod.i = malloc(ni * 4)))) ruim();
-		Mod.nv = nv; Mod.ni = ni;
+		if (!nv) falha(T("não achei nenhuma malha no modelo", "no mesh found in the model"));
+		if (!nosso) falha(T("os ossos do modelo têm outros nomes: use o esqueleto do exemplo", "the bones have other names: use the skeleton from the example"));
+		if (!passo && (!(Ler.v = calloc(nv, sizeof(Vert))) || !(Ler.i = malloc(ni * 4)))) ruim();
+		Ler.nv = nv; Ler.ni = ni;
 	}
-	// a árvore do JSON é pequena e fica: só é lida uma vez
 }
-__attribute__((unused)) static void ler_modelo(const char *arq) {
-	FILE *f = fopen(arq, "rb"); if (!f) die(T("não consegui abrir o modelo", "could not open the model"));
+// Troca o personagem. Se o arquivo não prestar, fica o que estava e erro diz por quê
+static bool ler_glb(const uint8_t *b, long n) {
+	memset(&Ler, 0, sizeof Ler); erro = NULL;
+	if (!setjmp(volta)) ler(b, n);
+	while (jbloco) { J *a = jbloco->next; free(jbloco); jbloco = a; }
+	jusado = 512;
+	if (erro) { free(Ler.v); free(Ler.i); return false; }
+	free(Mod.v); free(Mod.i);
+	Mod.v = Ler.v; Mod.i = Ler.i; Mod.nv = Ler.nv; Mod.ni = Ler.ni; Mod.npeca = Ler.npeca;
+	memcpy(Mod.peca, Ler.peca, sizeof Mod.peca);
+	return true;
+}
+static bool ler_modelo(FILE *f) {
+	erro = T("não consegui abrir o modelo", "could not open the model");
+	if (!f) return false;
 	fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f);
-	if (n < 28 || n > 64 << 20) ruim();
-	uint8_t *b = malloc(n); if (!b || fread(b, 1, n, f) != (size_t)n) ruim();
-	fclose(f); ler_glb(b, n); free(b);
+	uint8_t *b = n > 0 && n <= 64 << 20 ? malloc(n) : NULL;
+	bool ok = b && fread(b, 1, n, f) == (size_t)n;
+	fclose(f);
+	ok = ok && ler_glb(b, n);
+	free(b);
+	return ok;
 }
 // o tanuki, copiado para dentro do programa ao compilar
 #ifdef _WIN32
@@ -241,10 +265,7 @@ static void modelo_gl(void) {
 	Mod.ubo = glGetUniformLocation(p, "BO"); Mod.uo = glGetUniformLocation(p, "cam"); Mod.umodo = glGetUniformLocation(p, "modo");
 	glGenVertexArrays(1, &Mod.vao); glBindVertexArray(Mod.vao);
 	glGenBuffers(1, &Mod.vbo); glBindBuffer(GL_ARRAY_BUFFER, Mod.vbo);
-	glBufferData(GL_ARRAY_BUFFER, Mod.nv * sizeof(Vert), Mod.v, GL_STATIC_DRAW);
 	glGenBuffers(1, &Mod.ibo); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, Mod.ibo);
-	glBufferData(GL_ELEMENT_ARRAY_BUFFER, Mod.ni * 4, Mod.i, GL_STATIC_DRAW);
-	free(Mod.v); free(Mod.i); Mod.v = NULL; Mod.i = NULL;
 #define AT(i, n, t, no, c) glEnableVertexAttribArray(i); glVertexAttribPointer(i, n, t, no, sizeof(Vert), (void *)offsetof(Vert, c))
 	AT(0, 3, GL_FLOAT, 0, p); AT(1, 3, GL_FLOAT, 0, n); AT(2, 4, GL_UNSIGNED_BYTE, 1, cor[0]); AT(5, 4, GL_UNSIGNED_BYTE, 1, cor[1]); AT(3, 4, GL_UNSIGNED_BYTE, 0, j); AT(4, 4, GL_FLOAT, 0, w);
 }
@@ -254,6 +275,12 @@ static void modelo_desenha(const Scene *s, float ox, float oy) {
 	GLint antes, rb, va; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &antes);
 	glGetIntegerv(GL_RENDERBUFFER_BINDING, &rb); glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &va);
 	if (!Mod.prog) modelo_gl();
+	if (Mod.v) { // personagem novo
+		glBindVertexArray(Mod.vao); glBindBuffer(GL_ARRAY_BUFFER, Mod.vbo);
+		glBufferData(GL_ARRAY_BUFFER, Mod.nv * sizeof(Vert), Mod.v, GL_STATIC_DRAW);
+		glBufferData(GL_ELEMENT_ARRAY_BUFFER, Mod.ni * 4, Mod.i, GL_STATIC_DRAW);
+		free(Mod.v); free(Mod.i); Mod.v = NULL; Mod.i = NULL;
+	}
 	int w = FW * 2, h = FH * 2;
 	if (Mod.w != w || Mod.h != h) {
 		if (Mod.w) { glDeleteTextures(1, &Mod.tex); glDeleteRenderbuffers(1, &Mod.mscor); glDeleteRenderbuffers(1, &Mod.msprof); glDeleteFramebuffers(1, &Mod.fbo); glDeleteFramebuffers(1, &Mod.msfbo); }

@@ -437,7 +437,7 @@ int main(int argc, char **argv) {
 	wl_registry_add_listener(reg, &reg_l, NULL);
 	wl_display_roundtrip(dpy);
 	if (!comp || !subcomp || !shm || !shell || !xom) die("faltam protocolos do Wayland");
-	if (modelo) ler_modelo(modelo);
+	if (modelo && !ler_modelo(fopen(modelo, "rb"))) die(erro);
 	gl_init();
 	int bf = memfd_create("blank", MFD_CLOEXEC);
 	if (bf < 0 || ftruncate(bf, 4) < 0) die("sem memória");

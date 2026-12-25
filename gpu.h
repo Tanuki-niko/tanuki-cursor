@@ -21,7 +21,7 @@ static GLuint shader(GLenum k, const char *src) {
 #include "modelo.h"
 static void gl_size(void) { glUniform1f(uPX, PX); glUniform1f(uH, FH); }
 static void gl_program(const char *frag) {
-	if (!Mod.nv) ler_glb(tanuki_glb, tanuki_fim - tanuki_glb);
+	if (!Mod.nv && !ler_glb(tanuki_glb, tanuki_fim - tanuki_glb)) die(erro);
 	GLuint p = prog = glCreateProgram(); GLint ok;
 	glAttachShader(p, shader(GL_VERTEX_SHADER, "#version 300 es\nvoid main() {"
 		"gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }"));

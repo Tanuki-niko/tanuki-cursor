@@ -14,6 +14,7 @@
 #include <windows.h>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <commdlg.h>
 #include <stdio.h>
 #include <time.h>
 #include <GL/gl.h>
@@ -22,7 +23,7 @@
 #define NOME L"tanuki-cursor"
 #define WM_BANDEJA (WM_APP + 1)
 #define WM_ALTERNAR (WM_APP + 2)
-enum { M_ALTERNAR = 1, M_INICIAR, M_SAIR, M_TAM = 100 };
+enum { M_ALTERNAR = 1, M_INICIAR, M_SAIR, M_TROCAR, M_TANUKI, M_TAM = 100 };
 
 // Os textos seguem o idioma do Windows: português se for o caso, inglês nos demais
 static bool pt;
@@ -338,14 +339,43 @@ static void tray(DWORD op) {
 	wcscpy(n.szTip, L"Tanuki (Ctrl+Alt+T)");
 	Shell_NotifyIconW(op, &n);
 }
+// ---------- personagem ----------
+#define MODELO L"personagem" // no registro: o .glb escolhido
+static bool escolhendo, outro; // a janela de escolha está aberta; não é o tanuki
+static bool abre(const wchar_t *arq) { return outro = ler_modelo(_wfopen(arq, L"rb")); }
+static void tanuki(void) {
+	ler_glb(tanuki_glb, tanuki_fim - tanuki_glb); outro = false;
+	RegDeleteKeyValueW(HKEY_CURRENT_USER, CONF, MODELO);
+}
+static void trocar(void) {
+	static wchar_t arq[1024]; arq[0] = 0;
+	OPENFILENAMEW o = {.lStructSize = sizeof o, .lpstrFile = arq, .nMaxFile = 1024,
+		.lpstrFilter = T(L"Personagem (*.glb)\0*.glb\0", L"Character (*.glb)\0*.glb\0"),
+		.lpstrTitle = T(L"Escolha um personagem", L"Choose a character"),
+		.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_EXPLORER};
+	escolhendo = true; SetTimer(ctl, 1, 16, NULL);
+	if (GetOpenFileNameW(&o)) {
+		bool antes = outro;
+		if (abre(arq)) RegSetKeyValueW(HKEY_CURRENT_USER, CONF, MODELO, REG_SZ, arq, (DWORD)((wcslen(arq) + 1) * sizeof *arq));
+		else {
+			outro = antes; // continua o que estava
+			wchar_t w[512]; MultiByteToWideChar(CP_UTF8, 0, erro, -1, w, 512);
+			MessageBoxW(NULL, w, T(L"Não deu para trocar", L"Could not change it"), MB_ICONWARNING | MB_SETFOREGROUND);
+		}
+	}
+	KillTimer(ctl, 1); escolhendo = false;
+}
 static void menu(void) {
+	if (escolhendo) return;
 	HMENU m = CreatePopupMenu(), z = CreatePopupMenu(); POINT c; GetCursorPos(&c);
 	for (int i = 0; i < 4; i++)
 		AppendMenuW(z, MF_STRING | (SIZES[i].pct == size_pct ? MF_CHECKED : 0), M_TAM + i, T(SIZES[i].pt, SIZES[i].en));
 	AppendMenuW(m, MF_STRING, M_ALTERNAR, fase == FORA || fase == SAI
-		? T(L"Chamar o tanuki\tCtrl+Alt+T", L"Call the tanuki\tCtrl+Alt+T")
+		? T(L"Chamar\tCtrl+Alt+T", L"Call it\tCtrl+Alt+T")
 		: T(L"Mandar embora\tCtrl+Alt+T", L"Send it away\tCtrl+Alt+T"));
 	AppendMenuW(m, MF_POPUP, (UINT_PTR)z, T(L"Tamanho", L"Size"));
+	AppendMenuW(m, MF_STRING, M_TROCAR, T(L"Trocar personagem...", L"Change character..."));
+	if (outro) AppendMenuW(m, MF_STRING, M_TANUKI, T(L"Voltar ao tanuki", L"Back to the tanuki"));
 	AppendMenuW(m, MF_STRING | (autostart() ? MF_CHECKED : 0), M_INICIAR,
 		T(L"Abrir junto com o Windows", L"Start with Windows"));
 	AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -356,6 +386,8 @@ static void menu(void) {
 	KillTimer(ctl, 1); DestroyMenu(m);
 	PostMessageW(ctl, WM_NULL, 0, 0);
 	if (r == M_ALTERNAR) toggle();
+	else if (r == M_TROCAR) trocar();
+	else if (r == M_TANUKI) tanuki();
 	else if (r == M_INICIAR) set_autostart(!autostart());
 	else if (r == M_SAIR) { leaving = true; leave(); }
 	else if (r >= M_TAM && r < M_TAM + 4) {
@@ -413,6 +445,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int cmd) {
 		NOME, L"Tanuki", WS_POPUP, 0, 0, 1, 1, NULL, NULL, inst, NULL);
 	ctl = CreateWindowExW(WS_EX_TOOLWINDOW, NOME, L"controle", WS_POPUP, 0, 0, 1, 1, NULL, NULL, inst, NULL);
 	if (!win || !ctl) die(T("Não consegui criar a janela.", "Could not create the window."));
+	wchar_t arq[1024]; DWORD na = sizeof arq; // sem o arquivo, abre o tanuki
+	if (RegGetValueW(HKEY_CURRENT_USER, CONF, MODELO, RRF_RT_REG_SZ, NULL, arq, &na) == ERROR_SUCCESS) abre(arq);
 	gl_init(); resize(96);
 	srand((unsigned)time(NULL) ^ GetCurrentProcessId());
 	tray(NIM_ADD);

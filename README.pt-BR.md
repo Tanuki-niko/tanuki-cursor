@@ -163,8 +163,12 @@ cursor do sistema; os que desenham o próprio cursor não são percebidos.
 
 ## Seu próprio personagem
 
-No Linux, rode `tanuki-cursor --modelo arquivo.glb`. O repositório traz um gatinho para testar:
-`tanuki-cursor --modelo modelos/gatinho.glb`
+Os personagens são arquivos `.glb`. Tem um gatinho para testar:
+**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/modelos/gatinho.glb)**
+
+- **Windows:** botão direito no ícone perto do relógio → **Trocar personagem...** e escolha o arquivo. O programa
+  lembra dele da próxima vez, então deixe o arquivo no mesmo lugar. **Voltar ao tanuki** desfaz.
+- **Linux:** rode `tanuki-cursor --modelo arquivo.glb`.
 
 Para fazer o seu, abra `modelos/gatinho.blend` no Blender e mantenha a armação: o programa move os
 ossos pelo nome, então não precisa animar nada.

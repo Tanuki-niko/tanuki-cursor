@@ -164,8 +164,12 @@ contents are captured. Programs that draw their own cursor go unnoticed.
 
 ## Your own character
 
-On Linux, run `tanuki-cursor --model file.glb`. The repository has a kitten to try:
-`tanuki-cursor --model modelos/gatinho.glb`
+Characters are `.glb` files. There is a kitten to try:
+**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/modelos/gatinho.glb)**
+
+- **Windows:** right-click the icon near the clock → **Change character...** and pick the file. It is remembered
+  the next time, so keep the file where it is. **Back to the tanuki** undoes it.
+- **Linux:** run `tanuki-cursor --model file.glb`.
 
 To make yours, open `modelos/gatinho.blend` in Blender and keep the armature: the program moves the
 bones by name, so there is nothing to animate.

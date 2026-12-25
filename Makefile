@@ -93,7 +93,7 @@ MINGW = x86_64-w64-mingw32
 windows/tanuki-cursor.exe: windows/tanuki-win.c windows/tanuki.rc windows/tanuki.manifest windows/tanuki.ico $(DESENHO) frag.h
 	$(MINGW)-windres -Iwindows windows/tanuki.rc windows/recursos.o
 	$(MINGW)-gcc -O2 -Wall -s -static -municode -mwindows windows/tanuki-win.c windows/recursos.o -o $@ \
-		-lopengl32 -lgdi32 -ldwmapi -lshell32 -ladvapi32
+		-lopengl32 -lgdi32 -ldwmapi -lshell32 -ladvapi32 -lcomdlg32
 
 clean:
 	rm -f $(GEN) tanuki-cursor windows/recursos.o desktop/tanuki-cursor desktop/kwin.h

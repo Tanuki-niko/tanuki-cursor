@@ -1,0 +1,188 @@
+# tanuki-cursor
+
+**English** · [Português](README.pt-BR.md)
+
+> This is the first version, drawn only with formulas on the GPU (GLSL). The current one, made in Blender,
+> is in [`main`](https://github.com/Tanuki-niko/tanuki-cursor).
+
+A tiny 3D tanuki that replaces your mouse pointer, for
+[Linux](#linux-kde-gnome-and-others) (KDE Plasma, GNOME, Cinnamon, XFCE, MATE and
+[MangoWM](#linux-mangowm)) and for [Windows 10 and 11](#windows) (experimental).
+
+![The tanuki walking, clicking, rolling into a ball, loading, getting dizzy and stretching](docs/tanuki.gif)
+
+Its front paws sit right where you click and the body follows behind. The model is made entirely
+in code (signed distance fields) and drawn on the GPU every frame. Clicks go straight through to
+your programs.
+
+## What it does
+
+- Walks, runs, bends into turns, sits and falls asleep.
+- Swats with one paw on left click and the other on right click, and holds on while you drag.
+- Curls into a ball and rolls when you scroll.
+- Spins its leaf in the air while the cursor is the busy or progress one.
+- Spins with you if you shake or circle the mouse, then falls on its bottom seeing stars.
+- Drums its belly (*pon-poko*) when you click many times in a row.
+- Stretches with a yawn, or licks its paw and washes its face, when idle.
+- Shows a small dot at the exact pointer position.
+- Runs in and out from the edge of the screen, and hides during fullscreen games and videos.
+
+## Windows
+
+> **Experimental.** The Windows version has only been tested on Linux with Wine, never on a real
+> Windows PC yet. If you try it, please [open an issue](https://github.com/Tanuki-niko/tanuki-cursor/issues)
+> and say how it went.
+
+**[Download tanuki-cursor.exe](https://github.com/Tanuki-niko/tanuki-cursor/raw/glsl-version/windows/tanuki-cursor.exe)**
+and open it. There is nothing to install. It needs a graphics card with OpenGL 3.3.
+
+The first time, Windows may say "Windows protected your PC", because the program is not digitally
+signed. If you downloaded it from here, click **More info** and then **Run anyway**.
+
+- **Ctrl+Alt+T**, or a click on the tray icon, calls the tanuki or sends it away.
+- **Right-click** the tray icon for size, start with Windows and quit. The menu follows your Windows
+  language: Portuguese if that is what you use, English otherwise.
+- It hides and gives your pointer back in fullscreen games and videos, borderless or not, and
+  whenever a game hides the cursor.
+- The arrow becomes a black dot drawn by Windows itself. Text and resize cursors stay as they are.
+  Everything goes back to normal when you quit. If the program is killed and the dot stays, open it
+  again and quit from the menu, or restart the PC.
+
+To build it on Linux with `mingw-w64`: `make windows`
+
+
+## Linux: KDE, GNOME and others
+
+Works on **KDE Plasma** and **GNOME**, on Wayland or X11, and on **Cinnamon**, **XFCE**, **MATE** and
+other desktops on X11. On X11, window compositing must be on.
+
+First, the build packages:
+
+```sh
+# Debian, Ubuntu, Mint
+sudo apt install gcc make pkg-config libdbus-1-dev libx11-dev libxext-dev libxfixes-dev libxi-dev libxrandr-dev libegl-dev libgles-dev
+# Fedora
+sudo dnf install gcc make pkgconf dbus-devel libX11-devel libXext-devel libXfixes-devel libXi-devel libXrandr-devel libglvnd-devel
+# Arch, CachyOS, Manjaro
+sudo pacman -S --needed base-devel dbus libx11 libxext libxfixes libxi libxrandr libglvnd
+```
+
+Then, in the project folder:
+
+```sh
+make install-desktop      # installs to ~/.local
+~/.local/bin/tanuki-cursor
+```
+
+**On GNOME with Wayland**, log out and back in once, then enable the extension that comes with it:
+
+```sh
+gnome-extensions enable tanuki-cursor@tanuki-niko.github.io
+```
+
+It also shows up in your applications menu as **Tanuki Cursor**. Open it to call the tanuki, open it again
+to send it away. For a keyboard shortcut, add one in your system settings that runs
+`/home/YOUR_USER/.local/bin/tanuki-cursor --toggle`. To start it at login:
+
+```sh
+mkdir -p ~/.config/autostart
+sed 's/ --toggle//' ~/.local/share/applications/tanuki-cursor.desktop > ~/.config/autostart/tanuki-cursor.desktop
+```
+
+What changes between desktops:
+
+| | Clicks | Scrolling | Loading | Pointer |
+|---|---|---|---|---|
+| X11 (any desktop) | yes | yes | yes | hidden |
+| GNOME on Wayland | yes | with [the rule below](#click-reactions-optional) | while apps open | hidden |
+| KDE on Wayland | with [the rule below](#click-reactions-optional) | with the rule | no | becomes a black dot |
+
+KDE doesn't let programs hide the pointer, so the tanuki switches your cursor theme to a dot and puts
+yours back when it leaves. If it is killed and the dot stays, open it and send it away again.
+
+To remove it, delete `~/.config/autostart/tanuki-cursor.desktop` if you made one and run
+`make uninstall-desktop`.
+
+This version is new. It was tested on virtual screens with GNOME 46, KWin 5.27 (Wayland) and XFCE's
+window manager (X11), not yet on a real desktop, and not on Plasma 6, Cinnamon or MATE.
+
+## Linux: MangoWM
+
+You need MangoWM, a GPU with OpenGL ES 3, `gcc`, `make`, `wayland` and `wayland-protocols`.
+Tested with MangoWM 0.19.15 on CachyOS.
+
+```sh
+make install          # installs to ~/.local
+setsid -f tanuki-cursor
+```
+
+To start it with Mango and toggle it with Super+T, add this to your Mango config. Use the full path,
+since `~/.local/bin` may not be in Mango's `PATH`:
+
+```ini
+exec_once = /home/YOUR_USER/.local/bin/tanuki-cursor
+bind = SUPER, t, spawn, /home/YOUR_USER/.local/bin/tanuki-cursor --toggle
+```
+
+If you change the size, use the same one on both lines.
+
+### Click reactions (optional)
+
+MangoWM and KDE on Wayland don't tell other programs about clicks, and neither they nor GNOME report
+scrolling, so the tanuki reads the mouse from `/dev/input`.
+This rule gives your user **read-only access, to mice only**, not keyboards:
+
+```sh
+echo 'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT_KEYBOARD}!="1", GROUP="'$(id -gn)'", MODE="0640"' | sudo tee /etc/udev/rules.d/70-tanuki-mouse.rules
+sudo udevadm control --reload
+sudo udevadm trigger --subsystem-match=input --action=change
+```
+
+With it, any program running as your user can see mouse movement and clicks. Without it, the tanuki
+works the same but doesn't react to clicks or scrolling.
+
+### Usage
+
+```sh
+tanuki-cursor 0.6          # size, from 0.3 to 4 (default: 0.8)
+tanuki-cursor --toggle     # toggle: starts it, or sends it off the screen
+tanuki-cursor --keep-arrow # keep the arrow visible
+tanuki-cursor --fps        # print frames per second
+pkill tanuki-cursor        # quit and restore the arrow
+mmsg dispatch reload_config   # MangoWM: if the arrow doesn't come back
+make uninstall             # MangoWM; elsewhere: make uninstall-desktop
+```
+
+### How it knows something is loading
+
+On X11, the server reports the current cursor. On GNOME, the extension reports apps that are opening.
+
+Mango doesn't share the cursor shape. In the tanuki's transparent cursor theme, each loading cursor has
+a different hotspot, and the `ext-image-copy-capture` protocol reports when it changes. No screen
+contents are captured. Programs that draw their own cursor go unnoticed.
+
+## Files
+
+- `pose.h`: skeleton and poses
+- `pet.h`: behaviour, shared by all versions
+- `tanuki.frag`: the model's shape, colours and lighting
+- `gpu.h`: sends the model to the GPU
+- `tanuki.c`: MangoWM version
+- `desktop/`: version for KDE, GNOME and X11 desktops, with the GNOME extension
+- `mice.h`: reads mouse buttons and scrolling on Linux
+- `windows/`: Windows version
+
+The code comments are in Portuguese.
+
+## Credits and license
+
+Inspired by [Cat cursor](https://cat-cursor-xi.vercel.app) and the classic oneko. No code or art was
+taken from them.
+
+Copyright (C) 2026 Tanuki-niko. Free software under the [GNU GPL, version 3 or later](LICENSE): use it,
+change it and share it. If you distribute it, changed or not, keep the credits and offer the source code
+under the same license. It comes with no warranty.
+
+Two parts have their own license: the GNOME extension in `desktop/gnome/` is
+[GPL-2.0-or-later](desktop/gnome/LICENSE), like GNOME Shell itself, and
+`wlr-layer-shell-unstable-v1.xml` is a third-party protocol, with its license inside the file.

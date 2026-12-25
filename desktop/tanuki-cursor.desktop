@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tanuki Cursor
+Comment=A tiny 3D tanuki that replaces your mouse pointer
+Comment[pt_BR]=Um tanuki 3D no lugar da seta do mouse
+Exec=@BIN@/tanuki-cursor --toggle
+Icon=tanuki-cursor
+Categories=Utility;

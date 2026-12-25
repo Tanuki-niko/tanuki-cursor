@@ -219,8 +219,8 @@ static bool ler_modelo(FILE *f) {
 // o tanuki, copiado para dentro do programa ao compilar
 #ifdef _WIN32
 __asm__(".section .rdata,\"dr\"\n");
-#else
-__asm__(".section .rodata\n");
+#else // globais, senão a compilação com LTO dos pacotes não acha
+__asm__(".section .rodata\n.globl tanuki_glb, tanuki_fim\n.hidden tanuki_glb, tanuki_fim\n");
 #endif
 __asm__(".balign 8\ntanuki_glb: .incbin \"modelos/tanuki.glb\"\ntanuki_fim: .byte 0\n.text\n");
 extern const uint8_t tanuki_glb[], tanuki_fim[];

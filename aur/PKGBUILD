@@ -6,13 +6,13 @@ pkgdesc='A tiny 3D tanuki that replaces your mouse pointer, for MangoWM, KDE, GN
 arch=('x86_64')
 url='https://github.com/Tanuki-niko/tanuki-cursor'
 license=('GPL-3.0-or-later AND GPL-2.0-or-later')
-depends=('glibc' 'wayland' 'libglvnd' 'dbus' 'libx11' 'libxext' 'libxfixes' 'libxi' 'libxrandr' 'hicolor-icon-theme')
-makedepends=('wayland-protocols')
+depends=('glibc' 'wayland' 'libglvnd' 'dbus' 'libx11' 'libxfixes' 'libxi' 'libxrandr' 'hicolor-icon-theme')
+makedepends=('wayland-protocols' 'libxext')
 optdepends=('libnotify: warnings on screen when a character cannot be opened'
             'xdg-utils: open the characters folder')
 install=tanuki-cursor.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('43eb2dee55276727ff63dd0dac11179f1adb54ff0b498268e476404a807758bb')
 
 build() {
 	cd "$pkgname-$pkgver"

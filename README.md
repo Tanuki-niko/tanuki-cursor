@@ -22,7 +22,7 @@ The first version, drawn only with formulas on the GPU, lives in the
 - Curls into a ball and rolls when you scroll.
 - Spins its leaf in the air while the cursor is the busy or progress one.
 - Spins with you if you shake or circle the mouse, then falls on its bottom seeing stars.
-- Drums its belly (*pon-poko*) when you click many times in a row.
+- Jumps for joy when you click many times in a row.
 - Stretches with a yawn, or licks its paw and washes its face, when idle.
 - Shows a small dot at the exact pointer position.
 - Runs in and out from the edge of the screen, and hides during fullscreen games and videos.

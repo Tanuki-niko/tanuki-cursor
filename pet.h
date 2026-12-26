@@ -26,13 +26,13 @@ static int presses[2];    // cliques ainda não animados
 static float wheel;
 
 // ---------- comportamento ----------
-enum { S_GO, S_SIT, S_DRUM, S_SLEEP, S_DIZZY, S_STRETCH, S_WASH, NS };
+enum { S_GO, S_SIT, S_JOY, S_SLEEP, S_DIZZY, S_STRETCH, S_WASH, NS };
 typedef struct {
 	float ang, av, want;       // direção (0 = direita, 90° = baixo), giro e alvo
 	float sx, sy, speed;       // velocidade suavizada do mouse
 	int state; float t;        // estado atual e há quanto tempo
 	float w[NS], clk[NS];      // peso de cada pose na mistura, e seus relógios
-	float phase, idle, rest, drumat, drumlen, spin;
+	float phase, idle, rest, nextact, joylen, spin;
 	float turn, spindir;       // para que lado o mouse vem rodando; sentido do giro
 	float tail, tailv, leaf, leafv, bend, lean, look, gaitw, runw;
 	float hit[2], paw[2];      // tempo desde a patada e peso da pata (esquerda, direita)
@@ -42,7 +42,7 @@ typedef struct {
 	float load, lspin;         // carregando: peso, giro da folha
 	bool busy;
 	float clicks;              // esfria com o tempo: mede cliques em sequência
-	bool combo, washed;        // batuque por cliques; última animação à toa
+	bool combo, washed;        // pulando por causa dos cliques; última animação à toa
 } Pet;
 
 static float wrapf(float a) { return atan2f(sinf(a), cosf(a)); }
@@ -75,11 +75,11 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		p->clicks += presses[b]; presses[b] = 0; p->act = 0;
 		p->hit[b] = p->paw[b] > .3f ? .035f : 0; // emenda uma patada na outra
 		p->leafv += 5;
-		if (p->state == S_SLEEP || p->state >= S_STRETCH) { go(p, S_SIT); p->drumat = rnd(9, 18); }
+		if (p->state == S_SLEEP || p->state >= S_STRETCH) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 		if (p->state != S_GO) p->rest = fminf(p->rest, 1);
-		if (p->state == S_DRUM) p->drumlen = p->t + .7f;
+		if (p->state == S_JOY) p->joylen = p->t + .7f;
 		else if (p->clicks > 4 && p->state != S_DIZZY && p->speed < 200) {
-			go(p, S_DRUM); p->drumlen = .9f; p->combo = true;
+			go(p, S_JOY); p->joylen = .9f; p->combo = true;
 		}
 	}
 	// rolagem: vira uma bolinha que rola para o lado do scroll
@@ -100,13 +100,13 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 	p->lspin = fmodf(p->lspin + 9 * dt, 2 * PIf);
 	if (p->busy) {
 		p->act = 0;
-		if (p->state == S_SLEEP || p->state == S_DRUM || p->state >= S_STRETCH) go(p, S_SIT);
-		if (p->state == S_SIT) { p->rest = fminf(p->rest, 3); p->drumat = p->t + 6; }
+		if (p->state == S_SLEEP || p->state == S_JOY || p->state >= S_STRETCH) go(p, S_SIT);
+		if (p->state == S_SIT) { p->rest = fminf(p->rest, 3); p->nextact = p->t + 6; }
 	}
 	bool hold = down[0] || down[1];
 	p->held = hold ? p->held + dt : 0;
 	if (hold) p->act = 0;
-	p->grab = ease(p->grab, p->held > .2f && p->state != S_DRUM, 16, dt);
+	p->grab = ease(p->grab, p->held > .2f && p->state != S_JOY, 16, dt);
 	float hitmax = 0;
 	for (int b = 0; b < 2; b++) { // levanta, bate no ponto do clique, volta
 		float t = p->hit[b], sx = b ? 1 : -1, d = sstep(.07f, .125f, t);
@@ -118,7 +118,7 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		hitmax = fmaxf(hitmax, d * (1 - sstep(.15f, .34f, t)));
 	}
 	p->impact = ease(p->impact, hitmax, 40, dt);
-	if (p->state != S_DRUM) p->combo = false;
+	if (p->state != S_JOY) p->combo = false;
 
 	if (shake && p->spin <= 0 && p->state != S_DIZZY) { p->spin = .9f; p->spindir = p->turn < 0 ? -1 : 1; }
 	if (p->spin > 0) {
@@ -127,7 +127,7 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		if (p->spin <= 0) { go(p, S_DIZZY); p->want = PIf / 2; }
 	} else if (p->state == S_DIZZY) {
 		if (p->t > 1.4f && p->speed > 500) { go(p, S_GO); p->rest = 0; }
-		else if (p->t > DIZZYLEN) { go(p, S_SIT); p->rest = 1; p->drumat = rnd(9, 18); }
+		else if (p->t > DIZZYLEN) { go(p, S_SIT); p->rest = 1; p->nextact = rnd(9, 18); }
 	} else if (p->speed > (p->combo ? 260 : 28)) {
 		go(p, S_GO); p->rest = 0;
 		p->want = atan2f(p->sy / .7f, p->sx); // o chão é visto inclinado
@@ -136,13 +136,13 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		if (p->state == S_GO && p->rest > .3f) { // vira de frente e senta
 			float a = cosf(p->ang) > .38f ? 1 : cosf(p->ang) < -.38f ? 3 : 2;
 			p->want = a * PIf / 4;
-			if (p->rest > .75f) { go(p, S_SIT); p->drumat = rnd(9, 18); }
+			if (p->rest > .75f) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 		}
 		if (p->state == S_SIT && p->rest > 45 && !hold) go(p, S_SLEEP);
-		else if (p->state == S_SIT && p->t > p->drumat) {
+		else if (p->state == S_SIT && p->t > p->nextact) {
 			p->washed = !p->washed; go(p, p->washed ? S_WASH : S_STRETCH);
-		} else if (p->state >= S_STRETCH && p->t > (p->state == S_WASH ? WASHLEN : STRETCHLEN)) { go(p, S_SIT); p->drumat = rnd(9, 18); }
-		else if (p->state == S_DRUM && p->t > p->drumlen) { go(p, S_SIT); p->drumat = rnd(9, 18); }
+		} else if (p->state >= S_STRETCH && p->t > (p->state == S_WASH ? WASHLEN : STRETCHLEN)) { go(p, S_SIT); p->nextact = rnd(9, 18); }
+		else if (p->state == S_JOY && p->t > p->joylen) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 	}
 	// giro com mola: acelera e freia em vez de pular de direção
 	if (p->spin <= 0) {
@@ -227,7 +227,7 @@ static Pose a_blend(const Pet *p, Pose r, float on) {
 static Pose blend(const Pet *p) {
 	Pose g = lerp(ACAO(idle, fr(p->idle / 2.4f)), ACAO(walk, p->phase), p->gaitw);
 	g = lerp(g, ACAO(run, p->phase), p->runw);
-	const Pose q[NS] = {g, ACAO(sit, fr(p->clk[S_SIT] / 3.2f)), ACAO(drum, fr(p->clk[S_DRUM] / .62f)),
+	const Pose q[NS] = {g, ACAO(sit, fr(p->clk[S_SIT] / 3.2f)), ACAO(joy, fr(p->clk[S_JOY] / .62f)),
 		ACAO(nap, fr(p->clk[S_SLEEP] / 3.6f)), ACAO(dizzy, p->clk[S_DIZZY], p->spindir < 0 ? -1 : 1),
 		ACAO(stretch, p->clk[S_STRETCH]), ACAO(wash, p->clk[S_WASH], cosf(p->ang) > 0 ? -1 : 1)};
 	Pose r = {0}; float *o = (float *)&r, sum = 0;
@@ -236,7 +236,7 @@ static Pose blend(const Pet *p) {
 	r.tail_side += p->tail; r.leaf = clampf(r.leaf + p->leaf, -1.1f, 1.1f);
 	r.bend = p->bend; r.roll += p->lean; r.hyaw += p->look;
 	// por cima da pose: patada, agarrar e rolagem
-	float on = 1 - p->w[S_DRUM] / sum;
+	float on = 1 - p->w[S_JOY] / sum;
 	for (int b = 0; b < 2; b++) {
 		V *f = &r.foot[b ? 0 : 1]; float sx = b ? 1 : -1;
 		*f = mixv(*f, p->pawpos[b], p->paw[b] * on * (1 - p->grab));

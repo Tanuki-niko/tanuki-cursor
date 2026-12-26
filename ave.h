@@ -64,7 +64,7 @@ static Pose a_sit(float t) {
 	return p;
 }
 // muitos cliques seguidos: dança com as asas abertas, subindo e descendo a cabeça
-static Pose a_drum(float t) {
+static Pose a_joy(float t) {
 	Pose p = a_stand();
 	float h = fabsf(sinf(t * TAU)), w = cosf(t * TAU);
 	p.grip[0] = p.grip[1] = .08f; p.flap = .35f + .4f * cosf(2 * t * TAU); p.tilt = 1.1f;

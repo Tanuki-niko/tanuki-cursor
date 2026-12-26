@@ -311,7 +311,7 @@ static void frame(void) {
 	draw(&q, yaw, hx - sinf(yaw) * reach, hy - cosf(yaw) * reach * .4078f, (float)(t - t0),
 		(fminf(pet.hit[0], pet.hit[1]) - .11f) / .26f, pet.load);
 	show(true);
-	calm = fase == NORMAL && pet.rest > 2.5f && pet.act > 1.2f && pet.state != S_DRUM && pet.state < S_DIZZY;
+	calm = fase == NORMAL && pet.rest > 2.5f && pet.act > 1.2f && pet.state != S_JOY && pet.state < S_DIZZY;
 }
 
 // ---------- menu da bandeja ----------

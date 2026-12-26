@@ -73,7 +73,7 @@ static Pose p_sit(float t) {
 	return p;
 }
 // muitos cliques seguidos: pula batendo as nadadeiras
-static Pose p_drum(float t) {
+static Pose p_joy(float t) {
 	Pose p = p_stand();
 	float h = fabsf(sinf(t * TAU)), w = cosf(t * TAU);
 	p.yoff = 5 * h;

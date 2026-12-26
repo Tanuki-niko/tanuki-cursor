@@ -35,7 +35,7 @@ def mancha_corpo(x, y, z):
 def em_pe(x, y, z): # posição ao longo do corpo depois que ele levanta e encolhe
 	al = z + 11
 	return al if al < 0 else al * 11 / 20 if al < 20 else al - 9
-def mancha_em_pe(x, y, z): # barriga redonda, como em drum() e dizzy()
+def mancha_em_pe(x, y, z): # barriga redonda, como em dizzy()
 	return "creme" if 18 - y > 4 and math.hypot(x / 10.5, (em_pe(x, y, z) - 4.5) / 11.5) < 1 else "marrom"
 def barriga(x, y, z): # quanto a esfera da pança passa do corpo
 	al = em_pe(x, y, z); fora = 13.5 ** 2 - x * x - (al - 5) ** 2

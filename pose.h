@@ -136,15 +136,19 @@ static Pose sit(float t) {
 	p.eye = 1 - sstep(.75f, .775f, t) * (1 - sstep(.79f, .82f, t));
 	return p;
 }
-// barrigada: o tanuki do folclore usa a barriga de tambor (pon-poko)
-static Pose drum(float t) {
-	Pose p = upright();
-	float a = .5f + .5f * cosf(t * TAU), b = 1 - a;
-	p.foot[0] = mixv(v(17, 25, 9), v(6, 19, 15.5f), a * a);
-	p.foot[1] = mixv(v(-17, 25, 9), v(-6, 19, 15.5f), b * b);
-	p.head.y += 1.2f * cosf(2 * t * TAU); p.hroll = .13f * sinf(t * TAU);
-	p.pelvis.y += .4f * cosf(2 * t * TAU);
-	p.mouth = 1; p.eye = 0; p.leaf = .3f * sinf(2 * t * TAU);
+// muitos cliques seguidos: pula de alegria no lugar, abanando o rabo e balançando a cabeça
+static Pose joy(float t) {
+	Pose p = stand();
+	float h = fabsf(sinf(t * TAU)), w = cosf(t * TAU), k = 1 - sstep(0, .45f, h); // altura, lado, amassado no chão
+	p.yoff = 6.5f * h;
+	p.pelvis.y -= 2.5f * k; p.chest.y += 3 * h - 3 * k; p.head.y += 4 * h - 4 * k; p.head.x = 1.5f * w;
+	for (int i = 0; i < 4; i++) { // no ar, as patas se abrem
+		float sx = i % 2 ? -1 : 1, sz = i < 2 ? 1 : -1;
+		p.foot[i].x += sx * 1.5f * h; p.foot[i].z += sz * 2.5f * h; p.foot[i].y += (i < 2 ? 3 : -.5f) * h;
+	}
+	p.hroll = .2f * w; p.hpitch = -.12f * h; p.bend = .12f * w;
+	p.tail_up = .7f; p.tail_side = .8f * w;
+	p.mouth = 1; p.eye = 0; p.leaf = .5f * h - .2f;
 	return p;
 }
 static Pose nap(float t) {

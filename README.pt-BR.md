@@ -18,7 +18,7 @@ A primeira versão, desenhada só com fórmulas na placa de vídeo, está na bra
 
 - Anda, corre, dobra o corpo nas curvas, senta e dorme.
 - Dá patadas no clique esquerdo e no direito, e agarra enquanto você arrasta.
-- Batuca na barriga (*pon-poko*) com cliques seguidos.
+- Pula de alegria com cliques seguidos.
 - Quando está à toa, se espreguiça bocejando ou lambe a patinha e lava o rosto.
 - Vira uma bolinha e rola quando você usa o scroll.
 - Gira com o mouse se você sacudir ou rodar: cambaleia, cai sentado vendo estrelas e sacode a cabeça.

@@ -27,7 +27,7 @@ static Pose acao(const char *n, float t, float ang) {
 	else if (!strcmp(n, "andando")) { p.gaitw = 1; p.phase = t; }
 	else if (!strcmp(n, "correndo")) { p.gaitw = p.runw = 1; p.phase = t; }
 	else if (!strcmp(n, "sentado")) { s = S_SIT; p.clk[s] = t * 3.2f; }
-	else if (!strcmp(n, "alegre")) { s = S_DRUM; p.clk[s] = t * .62f; }
+	else if (!strcmp(n, "alegre")) { s = S_JOY; p.clk[s] = t * .62f; }
 	else if (!strcmp(n, "dormindo")) { s = S_SLEEP; p.clk[s] = t * 3.6f; }
 	else if (!strcmp(n, "tonto")) { s = S_DIZZY; p.clk[s] = t * DIZZYLEN; }
 	else if (!strcmp(n, "espreguica")) { s = S_STRETCH; p.clk[s] = t * STRETCHLEN; }

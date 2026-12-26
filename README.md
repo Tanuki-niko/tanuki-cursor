@@ -15,6 +15,33 @@ without animating anything. Clicks go straight through to your programs.
 The first version, drawn only with formulas on the GPU, lives in the
 [`glsl-version`](https://github.com/Tanuki-niko/tanuki-cursor/tree/glsl-version) branch.
 
+## Characters
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/foto-tanuki.png" width="360" alt="Tanuki"><br><b>Tanuki</b>: already inside the program</td>
+<td align="center" width="50%"><img src="personagens/gatinho/foto.png" width="360" alt="Siamese kitten"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb"><b>Siamese kitten</b></a>: swats with its paws</td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="personagens/raposinha/foto.png" width="360" alt="Little fox"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/raposinha/raposinha.glb"><b>Little fox</b></a>: sleeps wrapped in its tail</td>
+<td align="center" width="50%"><img src="personagens/lobo-guara/foto.png" width="360" alt="Maned wolf"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/lobo-guara/lobo-guara.glb"><b>Maned wolf</b></a>: trots on long black-socked legs</td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="personagens/pinguim/foto.png" width="360" alt="Penguin"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/pinguim/pinguim.glb"><b>Penguin</b></a>: slides on its belly when in a hurry</td>
+<td align="center" width="50%"><img src="personagens/arara-azul/foto.png" width="360" alt="Hyacinth macaw"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/arara-azul/arara-azul.glb"><b>Hyacinth macaw</b></a>: flies, and clicks with its beak</td>
+</tr>
+<tr>
+<td align="center" width="50%" colspan="2"><img src="personagens/hanako-blender/foto.png" width="360" alt="Hanako"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb"><b>Hanako</b></a>: opens a magic circle while loading</td>
+</tr>
+</table>
+
+Click many times in a row and they jump for joy:
+
+![The tanuki, the kitten, the fox and the maned wolf jumping for joy](docs/pulinho.gif)
+
+Click a name to download its `.glb`, and see [how to use it or make your own](#your-own-character). The maned wolf, the
+penguin and the macaw need a version newer than 1.2.
+
 ## What it does
 
 - Walks, runs, bends into turns, sits and falls asleep.

@@ -14,6 +14,33 @@ animar nada. Os cliques passam direto para os seus programas.
 A primeira versão, desenhada só com fórmulas na placa de vídeo, está na branch
 [`glsl-version`](https://github.com/Tanuki-niko/tanuki-cursor/tree/glsl-version).
 
+## Personagens
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/foto-tanuki.png" width="360" alt="Tanuki"><br><b>Tanuki</b>: já vem no programa</td>
+<td align="center" width="50%"><img src="personagens/gatinho/foto.png" width="360" alt="Gatinho siamês"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb"><b>Gatinho siamês</b></a>: dá patadinhas</td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="personagens/raposinha/foto.png" width="360" alt="Raposinha"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/raposinha/raposinha.glb"><b>Raposinha</b></a>: dorme enrolada no rabão</td>
+<td align="center" width="50%"><img src="personagens/lobo-guara/foto.png" width="360" alt="Lobo-guará"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/lobo-guara/lobo-guara.glb"><b>Lobo-guará</b></a>: trota com as pernonas de meia preta</td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="personagens/pinguim/foto.png" width="360" alt="Pinguim"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/pinguim/pinguim.glb"><b>Pinguim</b></a>: desliza de barriga quando tem pressa</td>
+<td align="center" width="50%"><img src="personagens/arara-azul/foto.png" width="360" alt="Arara-azul"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/arara-azul/arara-azul.glb"><b>Arara-azul</b></a>: voa e clica com o bico</td>
+</tr>
+<tr>
+<td align="center" width="50%" colspan="2"><img src="personagens/hanako-blender/foto.png" width="360" alt="Hanako"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb"><b>Hanako</b></a>: abre um círculo mágico ao carregar</td>
+</tr>
+</table>
+
+Clique várias vezes seguidas e eles pulam de alegria:
+
+![O tanuki, o gatinho, a raposinha e o lobo-guará pulando de alegria](docs/pulinho.gif)
+
+Clique em um nome para baixar o `.glb` e veja [como usar ou fazer o seu](#seu-próprio-personagem). O lobo-guará, o pinguim e
+a arara precisam de uma versão mais nova que a 1.2.
+
 ## O que ele faz
 
 - Anda, corre, dobra o corpo nas curvas, senta e dorme.

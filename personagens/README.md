@@ -12,7 +12,7 @@
 | ![Hyacinth macaw](arara-azul/foto.png) | **[Hyacinth macaw](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/arara-azul/arara-azul.glb)** | Tanuki-niko |
 | ![Hanako](hanako-blender/foto.png) | **[Hanako - Blender](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb)** | Tanuki-niko |
 
-The maned wolf, the penguin and the macaw need a version newer than 1.2, which doesn't know their skeletons.
+The maned wolf, the penguin and the macaw need version 1.3 or newer; older ones don't know their skeletons.
 
 **To use one:** download the `.glb`. On Windows, right-click the icon near the clock → **Change character...**.
 On Linux, put it in `~/.local/share/tanuki-cursor/characters` and it shows up right away.
@@ -43,7 +43,7 @@ Send only characters you made or have permission to share. They are published un
 | ![Arara-azul](arara-azul/foto.png) | **[Arara-azul](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/arara-azul/arara-azul.glb)** | Tanuki-niko |
 | ![Hanako](hanako-blender/foto.png) | **[Hanako - Blender](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb)** | Tanuki-niko |
 
-O lobo-guará, o pinguim e a arara precisam de uma versão mais nova que a 1.2, que não conhece os esqueletos deles.
+O lobo-guará, o pinguim e a arara precisam da versão 1.3 ou mais nova; as anteriores não conhecem os esqueletos deles.
 
 **Para usar:** baixe o `.glb`. No Windows, botão direito no ícone perto do relógio → **Trocar personagem...**.
 No Linux, coloque em `~/.local/share/tanuki-cursor/characters` e ele aparece na hora.

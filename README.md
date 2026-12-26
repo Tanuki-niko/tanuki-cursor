@@ -40,7 +40,7 @@ Click many times in a row and they jump for joy:
 ![The tanuki, the kitten, the fox and the maned wolf jumping for joy](docs/pulinho.gif)
 
 Click a name to download its `.glb`, and see [how to use it or make your own](#your-own-character). The maned wolf, the
-penguin and the macaw need a version newer than 1.2.
+penguin and the macaw need version 1.3 or newer.
 
 ## What it does
 

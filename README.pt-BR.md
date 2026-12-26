@@ -39,7 +39,7 @@ Clique várias vezes seguidas e eles pulam de alegria:
 ![O tanuki, o gatinho, a raposinha e o lobo-guará pulando de alegria](docs/pulinho.gif)
 
 Clique em um nome para baixar o `.glb` e veja [como usar ou fazer o seu](#seu-próprio-personagem). O lobo-guará, o pinguim e
-a arara precisam de uma versão mais nova que a 1.2.
+a arara precisam da versão 1.3 ou mais nova.
 
 ## O que ele faz
 

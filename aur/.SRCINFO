@@ -1,6 +1,6 @@
 pkgbase = tanuki-cursor
 	pkgdesc = A tiny 3D tanuki that replaces your mouse pointer, for MangoWM, KDE, GNOME and X11 desktops
-	pkgver = 1.2
+	pkgver = 1.3
 	pkgrel = 1
 	url = https://github.com/Tanuki-niko/tanuki-cursor
 	install = tanuki-cursor.install
@@ -19,7 +19,7 @@ pkgbase = tanuki-cursor
 	depends = hicolor-icon-theme
 	optdepends = libnotify: warnings on screen when a character cannot be opened
 	optdepends = xdg-utils: open the characters folder
-	source = tanuki-cursor-1.2.tar.gz::https://github.com/Tanuki-niko/tanuki-cursor/archive/refs/tags/1.2.tar.gz
-	sha256sums = 43eb2dee55276727ff63dd0dac11179f1adb54ff0b498268e476404a807758bb
+	source = tanuki-cursor-1.3.tar.gz::https://github.com/Tanuki-niko/tanuki-cursor/archive/refs/tags/1.3.tar.gz
+	sha256sums = eae75b8b93471114be4fce0ee2add532f46d0dea3535dbe9192b19be4b5ba65f
 
 pkgname = tanuki-cursor

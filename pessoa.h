@@ -75,7 +75,7 @@ static Pose g_sit(float t) {
 	return p;
 }
 // muitos cliques seguidos: pula de alegria acenando com as duas mãos
-static Pose g_drum(float t) {
+static Pose g_joy(float t) {
 	Pose p = g_stand();
 	float h = fabsf(sinf(t * TAU)), w = cosf(t * TAU);
 	p.yoff = 6 * h; p.grip[0] = .5f - .5f * h; p.grip[1] = .5f - .5f * h; // abre no alto
@@ -164,8 +164,6 @@ static void g_build(Scene *s, Pose p, float yaw) {
 	M R = mm(rx(p.tumble), mm(ry(yaw), rz(p.roll)));
 	V c = v(0, 15, 0); // centro da cambalhota
 	V co = sub(c, mv(rx(p.tumble), c)), o = v(0, p.yoff, 0);
-#define GW(q) add(co, mv(R, add(q, o)))
-#define GO(m_, q) (Osso){mm(R, m_), GW(q)}
 	V up = norm(sub(p.chest, p.pelvis)), rt = norm(cross(up, v(0, 0, 1)));
 	M B = {{rt, up, cross(rt, up)}};
 	s->pel = GW(p.pelvis); s->chest = GW(p.chest);

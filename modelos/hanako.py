@@ -18,31 +18,12 @@ fr = lambda x: x - math.floor(x)
 # ---------- formas, para o numpy ----------
 fina = superficie
 superficie = lambda nome, dist, a, b, passo: fina(nome, dist, a, b, passo * 1.35)
-def nmin(a, b, k):
-	h = np.maximum(k - np.abs(a - b), 0) / k
-	return np.minimum(a, b) - h * h * k / 4
-def ell(x, y, z, r):
-	k0 = np.sqrt((x / r[0]) ** 2 + (y / r[1]) ** 2 + (z / r[2]) ** 2)
-	return k0 * (k0 - 1) / (np.sqrt((x / r[0] ** 2) ** 2 + (y / r[1] ** 2) ** 2 + (z / r[2] ** 2) ** 2) + 1e-5)
-def capsula(a, b, ra, rb):
-	a, b = np.array(a, float), np.array(b, float); ba = b - a; l = ba @ ba + 1e-9
-	def d(x, y, z):
-		t = np.clip(((x - a[0]) * ba[0] + (y - a[1]) * ba[1] + (z - a[2]) * ba[2]) / l, 0, 1)
-		return np.sqrt((x - a[0] - ba[0] * t) ** 2 + (y - a[1] - ba[1] * t) ** 2 + (z - a[2] - ba[2] * t) ** 2) - ra - (rb - ra) * t
-	return d
 def tronco(x, y, z, y0, y1, r0, r1): # cone cortado, em pé
 	h = (y1 - y0) / 2; qx, qy = np.hypot(x, z), y - (y0 + y1) / 2
 	cx, cy = qx - np.minimum(qx, np.where(qy < 0, r0, r1)), np.abs(qy) - h
 	t = np.clip(((r1 - qx) * (r1 - r0) + (h - qy) * 2 * h) / ((r1 - r0) ** 2 + 4 * h * h), 0, 1)
 	dx, dy = qx - r1 + (r1 - r0) * t, qy - h + 2 * h * t
 	return np.where((dx < 0) & (cy < 0), -1, 1) * np.sqrt(np.minimum(cx * cx + cy * cy, dx * dx + dy * dy))
-def peso(o, f):
-	"""f(x, y, z) devolve {osso: peso}"""
-	for vt in o.data.vertices:
-		for n, w in f(*P(vt.co)).items():
-			if w > .001: (o.vertex_groups.get(n) or o.vertex_groups.new(name=n)).add([vt.index], w, "REPLACE")
-	na_armacao(o)
-def cor(o, c): pinta(o, lambda *p: c)
 def espelha(nome): return nome.replace(".L", ".R")
 
 # ---------- casaco, vestido e saia ----------

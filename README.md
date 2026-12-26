@@ -15,6 +15,33 @@ without animating anything. Clicks go straight through to your programs.
 The first version, drawn only with formulas on the GPU, lives in the
 [`glsl-version`](https://github.com/Tanuki-niko/tanuki-cursor/tree/glsl-version) branch.
 
+## Characters
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/foto-tanuki.png" width="360" alt="Tanuki"><br><b>Tanuki</b>: already inside the program</td>
+<td align="center" width="50%"><img src="personagens/gatinho/foto.png" width="360" alt="Siamese kitten"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb"><b>Siamese kitten</b></a>: swats with its paws</td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="personagens/raposinha/foto.png" width="360" alt="Little fox"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/raposinha/raposinha.glb"><b>Little fox</b></a>: sleeps wrapped in its tail</td>
+<td align="center" width="50%"><img src="personagens/lobo-guara/foto.png" width="360" alt="Maned wolf"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/lobo-guara/lobo-guara.glb"><b>Maned wolf</b></a>: trots on long black-socked legs</td>
+</tr>
+<tr>
+<td align="center" width="50%"><img src="personagens/pinguim/foto.png" width="360" alt="Penguin"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/pinguim/pinguim.glb"><b>Penguin</b></a>: slides on its belly when in a hurry</td>
+<td align="center" width="50%"><img src="personagens/arara-azul/foto.png" width="360" alt="Hyacinth macaw"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/arara-azul/arara-azul.glb"><b>Hyacinth macaw</b></a>: flies, and clicks with its beak</td>
+</tr>
+<tr>
+<td align="center" width="50%" colspan="2"><img src="personagens/hanako-blender/foto.png" width="360" alt="Hanako"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb"><b>Hanako</b></a>: opens a magic circle while loading</td>
+</tr>
+</table>
+
+Click many times in a row and they jump for joy:
+
+![The tanuki, the kitten, the fox and the maned wolf jumping for joy](docs/pulinho.gif)
+
+Click a name to download its `.glb`, and see [how to use it or make your own](#your-own-character). The maned wolf, the
+penguin and the macaw need a version newer than 1.2.
+
 ## What it does
 
 - Walks, runs, bends into turns, sits and falls asleep.
@@ -22,7 +49,7 @@ The first version, drawn only with formulas on the GPU, lives in the
 - Curls into a ball and rolls when you scroll.
 - Spins its leaf in the air while the cursor is the busy or progress one.
 - Spins with you if you shake or circle the mouse, then falls on its bottom seeing stars.
-- Drums its belly (*pon-poko*) when you click many times in a row.
+- Jumps for joy when you click many times in a row.
 - Stretches with a yawn, or licks its paw and washes its face, when idle.
 - Shows a small dot at the exact pointer position.
 - Runs in and out from the edge of the screen, and hides during fullscreen games and videos.
@@ -177,39 +204,46 @@ contents are captured. Programs that draw their own cursor go unnoticed.
 
 ## Your own character
 
-Characters are `.glb` files. Besides the tanuki there are a kitten,
-**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**, and a girl,
-**[hanako.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb)**. All of them are in [`personagens/`](personagens).
+Characters are `.glb` files. Besides the tanuki there are a kitten, a little fox, a maned
+wolf, a penguin, a hyacinth macaw and a girl, Hanako. All of them are in [`personagens/`](personagens), with pictures and
+download links.
 
 - **Windows:** right-click the icon near the clock → **Change character...** and pick the file. It is remembered
   the next time, so keep the file where it is. **Back to the tanuki** undoes it.
 - **Linux:** open **Tanuki Cursor: change character** in the applications menu. Each time, it goes to the next one,
-  and the choice is remembered. The kitten and Hanako are already installed. To add another, put its `.glb` in
+  and the choice is remembered. The ones in `personagens/` are already installed. To add another, put its `.glb` in
   `~/.local/share/tanuki-cursor/characters`: it shows up right away, with no restart. If you save the file again from
   Blender, it is reloaded.
 
 To make yours, open one of these in Blender and keep the armature: the program moves the bones by name, so there is
 nothing to animate.
 
-- **An animal, on four legs:** `personagens/gatinho/gatinho.blend`
+- **An animal, on four legs:** `personagens/gatinho/gatinho.blend` or `personagens/raposinha/raposinha.blend`
+- **An animal with long legs and a neck:** `personagens/lobo-guara/lobo-guara.blend`. Good for a deer or a horse too.
+- **A penguin, with flippers:** `personagens/pinguim/pinguim.blend`. It waddles, and slides on its belly when in a hurry.
+- **A bird that flies:** `personagens/arara-azul/arara-azul.blend`. Model the wings open: the program folds them.
 - **A person, on two legs:** `personagens/hanako-blender/hanako.blend`. Model the hands open: the program closes them.
+
+The program tells the skeletons apart by a bone only that one has: `hand.L` (person), `flipper_1.L` (penguin), `wing_1.L`
+(bird) or `neck` without wings (long legs). So keep at least that bone.
 
 1. Model over the skeleton, in the same pose, without moving or renaming the bones.
 2. Attach the body with **Ctrl+P → With Automatic Weights**. Attach the head pieces to the `head` bone,
-   and a hat or leaf to `hat`.
+   a hat or leaf to `hat`, and the lower half of a beak to `jaw`.
 3. Objects with these names only show up at the right time: `eyes_open`, `eyes_closed`, `eyes_dizzy`,
    `mouth_open`, `mouth_closed` and, for people, `eyes_magic` (while something loads).
 4. For colours, use the material's base colour or a colour attribute. Image textures are not read yet.
    The colour of a material named `accent` is used for the stars and the click effect.
 5. Export as **glTF Binary (.glb)**. If you painted with a colour attribute, set vertex colours to *Active*.
 
-The scripts in `modelos/` build the three characters:
-`blender -b -P modelos/tanuki.py`. After changing the tanuki, build the program again: the model goes inside it.
+The scripts in `modelos/` build all the characters: `blender -b -P modelos/tanuki.py`. To see yours in every pose without
+opening the program, on Linux: `make fotos && modelos/fotos your.glb photo.png tudo`. After changing the tanuki, build the program again: the model goes inside it.
 
 ## Files
 
 - `pose.h`: skeleton and poses
 - `pessoa.h`: the same, for characters on two legs
+- `pinguim.h`, `ave.h`: the same, for penguins and birds
 - `pet.h`: behaviour, shared by all versions
 - `modelos/`: the tanuki, as a Blender file and `.glb`, and the scripts
 - `personagens/`: the other characters, and how to send yours

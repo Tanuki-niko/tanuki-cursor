@@ -11,3 +11,4 @@ windows/recursos.o
 desktop/kwin.h
 *.blend1
 __pycache__/
+modelos/fotos

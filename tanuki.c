@@ -516,7 +516,7 @@ int main(int argc, char **argv) {
 		woke = false;
 		// Espera o monitor pedir o próximo quadro e lê o mouse o mais tarde
 		// possível, para o tanuki não ficar para trás.
-		bool calm = fase == NORMAL && p.rest > 2.5f && p.act > 1.2f && p.state != S_DRUM && p.state < S_DIZZY;
+		bool calm = fase == NORMAL && p.rest > 2.5f && p.act > 1.2f && p.state != S_JOY && p.state < S_DIZZY;
 		double until = now() + (hide ? .25 : calm ? .033 : .05);
 		bool waiting = true;
 		while (!quit && waiting && now() < until) {

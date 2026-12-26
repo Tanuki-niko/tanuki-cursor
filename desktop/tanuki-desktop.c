@@ -463,7 +463,7 @@ int main(int argc, char **argv) {
 		draw(&q, yaw, hx - sinf(yaw) * reach, hy - cosf(yaw) * reach * .4078f, t - t0,
 			(fminf(p.hit[0], p.hit[1]) - .11f) / .26f, dot, p.load);
 		show(true);
-		bool calm = fase == NORMAL && p.rest > 2.5f && p.act > 1.2f && p.state != S_DRUM && p.state < S_DIZZY;
+		bool calm = fase == NORMAL && p.rest > 2.5f && p.act > 1.2f && p.state != S_JOY && p.state < S_DIZZY;
 		next = fmax(next + (calm ? .033 : period), now() + .001);
 		if (next > now() + .05) next = now() + period;
 		wait_until(next, calm);

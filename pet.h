@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include "pose.h"
 #include "pessoa.h"
+#include "pinguim.h"
+#include "ave.h"
 
 #define PIf 3.14159265f
 
@@ -15,7 +17,7 @@ static float scale = .8f, PX; // PX = pixels por unidade do modelo
 static int FW, FH, OX, OY;    // janela e o ponto do chão dentro dela
 static void measure(void) {
 	PX = 1.4f * scale;
-	FW = (int)(112 * PX); FH = (int)(100 * PX); OX = FW / 2; OY = (int)(76 * PX);
+	FW = (int)(112 * PX); FH = (int)(106 * PX); OX = FW / 2; OY = (int)(80 * PX);
 }
 
 // ---------- entrada ----------
@@ -24,13 +26,13 @@ static int presses[2];    // cliques ainda não animados
 static float wheel;
 
 // ---------- comportamento ----------
-enum { S_GO, S_SIT, S_DRUM, S_SLEEP, S_DIZZY, S_STRETCH, S_WASH, NS };
+enum { S_GO, S_SIT, S_JOY, S_SLEEP, S_DIZZY, S_STRETCH, S_WASH, NS };
 typedef struct {
 	float ang, av, want;       // direção (0 = direita, 90° = baixo), giro e alvo
 	float sx, sy, speed;       // velocidade suavizada do mouse
 	int state; float t;        // estado atual e há quanto tempo
 	float w[NS], clk[NS];      // peso de cada pose na mistura, e seus relógios
-	float phase, idle, rest, drumat, drumlen, spin;
+	float phase, idle, rest, nextact, joylen, spin;
 	float turn, spindir;       // para que lado o mouse vem rodando; sentido do giro
 	float tail, tailv, leaf, leafv, bend, lean, look, gaitw, runw;
 	float hit[2], paw[2];      // tempo desde a patada e peso da pata (esquerda, direita)
@@ -40,12 +42,15 @@ typedef struct {
 	float load, lspin;         // carregando: peso, giro da folha
 	bool busy;
 	float clicks;              // esfria com o tempo: mede cliques em sequência
-	bool combo, washed;        // batuque por cliques; última animação à toa
+	bool combo, washed;        // pulando por causa dos cliques; última animação à toa
 } Pet;
 
 static float wrapf(float a) { return atan2f(sinf(a), cosf(a)); }
 static float ease(float a, float b, float k, float dt) { return a + (b - a) * (1 - expf(-k * dt)); }
-static bool gente; // o personagem anda em pé
+// o esqueleto do personagem; modelo.h descobre qual é pelos nomes dos ossos
+enum { BICHO, GENTE, PERNALTA, PINGUIM, AVE };
+static int tipo;
+#define EM_PE (tipo == GENTE || tipo == PINGUIM || tipo == AVE)
 static float rnd(float a, float b) { return a + (b - a) * (rand() / (float)RAND_MAX); }
 static float fr(float x) { return x - floorf(x); }
 static void go(Pet *p, int s) { if (p->state != s) { p->state = s; p->t = 0; if (s != S_GO) p->clk[s] = 0; } }
@@ -70,11 +75,11 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		p->clicks += presses[b]; presses[b] = 0; p->act = 0;
 		p->hit[b] = p->paw[b] > .3f ? .035f : 0; // emenda uma patada na outra
 		p->leafv += 5;
-		if (p->state == S_SLEEP || p->state >= S_STRETCH) { go(p, S_SIT); p->drumat = rnd(9, 18); }
+		if (p->state == S_SLEEP || p->state >= S_STRETCH) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 		if (p->state != S_GO) p->rest = fminf(p->rest, 1);
-		if (p->state == S_DRUM) p->drumlen = p->t + .7f;
+		if (p->state == S_JOY) p->joylen = p->t + .7f;
 		else if (p->clicks > 4 && p->state != S_DIZZY && p->speed < 200) {
-			go(p, S_DRUM); p->drumlen = .9f; p->combo = true;
+			go(p, S_JOY); p->joylen = .9f; p->combo = true;
 		}
 	}
 	// rolagem: vira uma bolinha que rola para o lado do scroll
@@ -95,25 +100,25 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 	p->lspin = fmodf(p->lspin + 9 * dt, 2 * PIf);
 	if (p->busy) {
 		p->act = 0;
-		if (p->state == S_SLEEP || p->state == S_DRUM || p->state >= S_STRETCH) go(p, S_SIT);
-		if (p->state == S_SIT) { p->rest = fminf(p->rest, 3); p->drumat = p->t + 6; }
+		if (p->state == S_SLEEP || p->state == S_JOY || p->state >= S_STRETCH) go(p, S_SIT);
+		if (p->state == S_SIT) { p->rest = fminf(p->rest, 3); p->nextact = p->t + 6; }
 	}
 	bool hold = down[0] || down[1];
 	p->held = hold ? p->held + dt : 0;
 	if (hold) p->act = 0;
-	p->grab = ease(p->grab, p->held > .2f && p->state != S_DRUM, 16, dt);
+	p->grab = ease(p->grab, p->held > .2f && p->state != S_JOY, 16, dt);
 	float hitmax = 0;
 	for (int b = 0; b < 2; b++) { // levanta, bate no ponto do clique, volta
 		float t = p->hit[b], sx = b ? 1 : -1, d = sstep(.07f, .125f, t);
 		float w = t < .2f ? sstep(0, .04f, t) : 1 - sstep(.2f, .42f, t);
-		V to = gente ? mixv(v(sx * 15, 38, 9), v(sx * 1.8f, 8.5f, 14.5f), d)
+		V to = EM_PE ? mixv(tipo == PINGUIM ? v(sx * 17, 30, 18) : v(sx * 15, 38, 9), v(sx * 1.8f, 8.5f, 14.5f), d)
 			: mixv(v(sx * 15, 31, 20), v(sx * 1.5f, 4.2f, 22.5f), d);
 		p->paw[b] = ease(p->paw[b], w, 48, dt);
 		p->pawpos[b] = mixv(p->pawpos[b], to, 1 - expf(-55 * dt));
 		hitmax = fmaxf(hitmax, d * (1 - sstep(.15f, .34f, t)));
 	}
 	p->impact = ease(p->impact, hitmax, 40, dt);
-	if (p->state != S_DRUM) p->combo = false;
+	if (p->state != S_JOY) p->combo = false;
 
 	if (shake && p->spin <= 0 && p->state != S_DIZZY) { p->spin = .9f; p->spindir = p->turn < 0 ? -1 : 1; }
 	if (p->spin > 0) {
@@ -122,7 +127,7 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		if (p->spin <= 0) { go(p, S_DIZZY); p->want = PIf / 2; }
 	} else if (p->state == S_DIZZY) {
 		if (p->t > 1.4f && p->speed > 500) { go(p, S_GO); p->rest = 0; }
-		else if (p->t > DIZZYLEN) { go(p, S_SIT); p->rest = 1; p->drumat = rnd(9, 18); }
+		else if (p->t > DIZZYLEN) { go(p, S_SIT); p->rest = 1; p->nextact = rnd(9, 18); }
 	} else if (p->speed > (p->combo ? 260 : 28)) {
 		go(p, S_GO); p->rest = 0;
 		p->want = atan2f(p->sy / .7f, p->sx); // o chão é visto inclinado
@@ -131,13 +136,13 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		if (p->state == S_GO && p->rest > .3f) { // vira de frente e senta
 			float a = cosf(p->ang) > .38f ? 1 : cosf(p->ang) < -.38f ? 3 : 2;
 			p->want = a * PIf / 4;
-			if (p->rest > .75f) { go(p, S_SIT); p->drumat = rnd(9, 18); }
+			if (p->rest > .75f) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 		}
 		if (p->state == S_SIT && p->rest > 45 && !hold) go(p, S_SLEEP);
-		else if (p->state == S_SIT && p->t > p->drumat) {
+		else if (p->state == S_SIT && p->t > p->nextact) {
 			p->washed = !p->washed; go(p, p->washed ? S_WASH : S_STRETCH);
-		} else if (p->state >= S_STRETCH && p->t > (p->state == S_WASH ? WASHLEN : STRETCHLEN)) { go(p, S_SIT); p->drumat = rnd(9, 18); }
-		else if (p->state == S_DRUM && p->t > p->drumlen) { go(p, S_SIT); p->drumat = rnd(9, 18); }
+		} else if (p->state >= S_STRETCH && p->t > (p->state == S_WASH ? WASHLEN : STRETCHLEN)) { go(p, S_SIT); p->nextact = rnd(9, 18); }
+		else if (p->state == S_JOY && p->t > p->joylen) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 	}
 	// giro com mola: acelera e freia em vez de pular de direção
 	if (p->spin <= 0) {
@@ -186,11 +191,43 @@ static Pose g_blend(const Pet *p, Pose r, float on) {
 	return r;
 }
 
+// o mesmo para o pinguim
+static Pose p_blend(const Pet *p, Pose r, float on) {
+	float lean = fmaxf(p->impact * on, p->grab), up = p->load * (1 - p->grab);
+	r.chest.y -= 2.5f * lean; r.chest.z += 5 * lean;
+	r.head.y -= 6 * lean; r.head.z += 8 * lean; r.hpitch += .22f * lean;
+	r.tail_side += .7f * p->grab * sinf(p->idle * 9);
+	for (int b = 0; b < 2; b++) // carregando: gira as nadadeiras
+		r.foot[b ? 0 : 1] = mixv(r.foot[b ? 0 : 1], v((b ? 1 : -1) * 22, 27 + 8 * sinf(p->lspin), 6 * cosf(p->lspin)), up * (1 - p->paw[b]));
+	r = lerp(r, p_ballp(), p->ball);
+	r.yoff += 3 * p->ball * fabsf(sinf(p->roll)); r.tumble = p->roll * sstep(0, .5f, p->ball);
+	r.lift += 6 * p->load * (1 - p->ball); r.lspin += p->lspin * p->load;
+	return r;
+}
+// e para a ave, que clica e segura com o bico
+static Pose a_blend(const Pet *p, Pose r, float on) {
+	float lean = fmaxf(p->impact * on, p->grab), up = p->load * (1 - p->grab), arma = fmaxf(p->paw[0], p->paw[1]) * on * (1 - lean);
+	float lado = (p->paw[1] - p->paw[0]) * on * (1 - p->grab);
+	V alvo = v(lado * 2.5f, 19, 14); // a cabeça recua e depois bica o ponto
+	r.head.y += 2 * arma; r.head.z -= 2.5f * arma; r.hpitch -= .2f * arma;
+	r.pelvis.y += 2 * lean; r.pelvis.z -= 1.5f * lean; r.chest = mixv(r.chest, v(0, 17.5f, 3.5f), lean);
+	r.head = mixv(r.head, alvo, lean); r.hpitch += (.6f - r.hpitch) * lean; r.hyaw *= 1 - lean; r.hroll += .15f * lado;
+	r.tail_up += .35f * lean; r.tail_side += .3f * p->grab * sinf(p->idle * 9);
+	r.mouth += (.7f - r.mouth) * clampf(arma, 0, 1);
+	for (int b = 0; b < 2; b++) r.grip[b] += (.1f - r.grip[b]) * up; // carregando: bate as asas parada
+	r.flap += (.3f + .45f * sinf(p->lspin * 2) - r.flap) * up;
+	r.tilt += (.8f - r.tilt) * up;
+	r = lerp(r, a_ballp(), p->ball);
+	r.yoff += 3 * p->ball * fabsf(sinf(p->roll)); r.tumble = p->roll * sstep(0, .5f, p->ball);
+	r.lift += 6 * p->load * (1 - p->ball); r.lspin += p->lspin * p->load;
+	return r;
+}
+#define ACAO(f, ...) (tipo == GENTE ? g_##f : tipo == PINGUIM ? p_##f : tipo == AVE ? a_##f : f)(__VA_ARGS__)
+
 static Pose blend(const Pet *p) {
-#define ACAO(f, ...) (gente ? g_##f(__VA_ARGS__) : f(__VA_ARGS__))
 	Pose g = lerp(ACAO(idle, fr(p->idle / 2.4f)), ACAO(walk, p->phase), p->gaitw);
 	g = lerp(g, ACAO(run, p->phase), p->runw);
-	const Pose q[NS] = {g, ACAO(sit, fr(p->clk[S_SIT] / 3.2f)), ACAO(drum, fr(p->clk[S_DRUM] / .62f)),
+	const Pose q[NS] = {g, ACAO(sit, fr(p->clk[S_SIT] / 3.2f)), ACAO(joy, fr(p->clk[S_JOY] / .62f)),
 		ACAO(nap, fr(p->clk[S_SLEEP] / 3.6f)), ACAO(dizzy, p->clk[S_DIZZY], p->spindir < 0 ? -1 : 1),
 		ACAO(stretch, p->clk[S_STRETCH]), ACAO(wash, p->clk[S_WASH], cosf(p->ang) > 0 ? -1 : 1)};
 	Pose r = {0}; float *o = (float *)&r, sum = 0;
@@ -199,13 +236,15 @@ static Pose blend(const Pet *p) {
 	r.tail_side += p->tail; r.leaf = clampf(r.leaf + p->leaf, -1.1f, 1.1f);
 	r.bend = p->bend; r.roll += p->lean; r.hyaw += p->look;
 	// por cima da pose: patada, agarrar e rolagem
-	float on = 1 - p->w[S_DRUM] / sum;
+	float on = 1 - p->w[S_JOY] / sum;
 	for (int b = 0; b < 2; b++) {
 		V *f = &r.foot[b ? 0 : 1]; float sx = b ? 1 : -1;
 		*f = mixv(*f, p->pawpos[b], p->paw[b] * on * (1 - p->grab));
-		*f = mixv(*f, gente ? v(sx * 5, 8, 15) : v(sx * 3.6f, 4.6f, 21), p->grab);
+		*f = mixv(*f, EM_PE ? v(sx * 5, 8, 15) : v(sx * 3.6f, 4.6f, 21), p->grab);
 	}
-	if (gente) return g_blend(p, r, on);
+	if (tipo == GENTE) return g_blend(p, r, on);
+	if (tipo == PINGUIM) return p_blend(p, r, on);
+	if (tipo == AVE) return a_blend(p, r, on);
 	r.chest.y -= 1.6f * p->impact * on + 3 * p->grab; r.chest.z += 1.5f * p->impact * on;
 	r.head.y -= 2.4f * p->impact * on + 4.5f * p->grab; r.head.z += 1.6f * p->impact * on + 1.5f * p->grab;
 	r.pelvis.y += 2.5f * p->grab * p->w[S_GO] / sum;
@@ -224,7 +263,12 @@ static Pose blend(const Pet *p) {
 	return r;
 }
 
-static void monta(Scene *s, Pose p, float yaw) { if (gente) g_build(s, p, yaw); else build(s, p, yaw); }
+static void monta(Scene *s, Pose p, float yaw) {
+	alto = tipo == PERNALTA;
+	(tipo == GENTE ? g_build : tipo == PINGUIM ? p_build : tipo == AVE ? a_build : build)(s, p, yaw);
+}
+// a pose em que o modelo foi feito: com as mãos e as asas abertas
+static Pose repouso(void) { Pose p = ACAO(stand); p.grip[0] = p.grip[1] = 0; return p; }
 
 // conta idas e voltas rápidas do mouse
 static bool shaken(double x, double t) {

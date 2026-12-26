@@ -67,7 +67,7 @@ static Pose a_sit(float t) {
 static Pose a_drum(float t) {
 	Pose p = a_stand();
 	float h = fabsf(sinf(t * TAU)), w = cosf(t * TAU);
-	p.grip[0] = p.grip[1] = .08f; p.flap = .35f + .4f * cosf(2 * t * TAU);
+	p.grip[0] = p.grip[1] = .08f; p.flap = .35f + .4f * cosf(2 * t * TAU); p.tilt = 1.1f;
 	p.yoff = 3 * h; p.head.y -= 4 * (1 - h); p.head.x = 2 * w; p.hroll = .22f * w;
 	p.mouth = 1; p.eye = 0; p.leaf = .4f * w; p.tail_side = .3f * w;
 	return p;
@@ -92,7 +92,7 @@ static Pose a_stretch(float c) {
 	p.pelvis.y += 3 * on; p.chest.y += 3.5f * on; p.head.y += 5 * on;
 	p.grip[0] = 1 - on; p.grip[1] = 1 - on * sstep(.5f, 1.0f, c);
 	p.flap = on * (.2f + .55f * y + .02f * y * sinf(c * 38));
-	p.hpitch = -.4f * y; p.mouth = 1.4f * y; p.leaf = -.5f * y; p.tail_side = .2f * sinf(c * 5) * on;
+	p.tilt = 1.1f * on; p.hpitch = -.4f * y; p.mouth = 1.4f * y; p.leaf = -.5f * y; p.tail_side = .2f * sinf(c * 5) * on;
 	p.eye = 1 - sstep(.7f, .95f, c) * (1 - sstep(2.5f, 2.7f, c));
 	return p;
 }
@@ -112,7 +112,7 @@ static Pose a_dizzy(float c, float dir) {
 	Pose a = a_stand();
 	float w = sinf(c * 8.5f) * dir, w2 = sinf(c * 8.5f + 1.2f) * dir;
 	a.roll = .24f * w; a.head.x = 3.5f * w; a.hroll = -.3f * w2; a.hyaw = .25f * w;
-	a.grip[0] = a.grip[1] = .25f; a.flap = .15f + .3f * w2;
+	a.grip[0] = a.grip[1] = .25f; a.flap = .15f + .3f * w2; a.tilt = .8f;
 	a.foot[2].y += 3 * fmaxf(0, w); a.foot[3].y += 3 * fmaxf(0, -w);
 	Pose b = a_sitp();
 	float o = c * 4.6f * dir, ox = sinf(o), oz = cosf(o);
@@ -157,9 +157,10 @@ static void a_build(Scene *s, Pose p, float yaw) {
 		V fs = norm(add(mul(norm(up), -.8f), v(sx * -.05f, 0, -.65f))), fb = norm(add(v(0, 0, .8f), mul(norm(up), -.65f)));
 		for (int k = 0; k < 3; k++) {
 			float a = p.flap * (1 - .35f * k) + .12f - .1f * k; // a ponta atrasa na batida
-			V y = norm(mixv(v(sx * cosf(a), sinf(a), -.12f * k), fs, g)), b = norm(mixv(v(0, 0, 1), fb, g));
+			V y = norm(mixv(v(sx * cosf(a), sinf(a), -.12f * k), fs, g)), b = norm(mixv(v(0, p.tilt, 1), fb, g));
 			M A = eixos(y, b); // x = a borda da frente
-			float l = 1 - .22f * g; A.c[1] = mul(A.c[1], l); // fechada, as penas se encaixam e a asa encurta
+			float l = 1 - .22f * g; // fechada, as penas se encaixam: a asa encurta e estreita
+			A.c[1] = mul(A.c[1], l); A.c[0] = mul(A.c[0], 1 - .35f * g);
 			q[k] = GO(A, w); w = add(w, mul(A.c[1], ASA));
 		}
 		V j = add(p.pelvis, mv(B, v(sx * 4.5f, -4, 2))), f = p.foot[2 + i];

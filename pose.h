@@ -47,7 +47,7 @@ typedef struct {
 	float tumble;                // bolinha rolando
 	float lift, lspin;           // folha flutuando e girando
 	float magic, grip[2];        // só gente: círculo mágico; mãos (nas aves, asas), 0 abertas e 1 fechadas
-	float flap;                  // só aves: ângulo das asas
+	float flap, tilt;            // só aves: ângulo das asas; quanto elas se viram para a frente
 } Pose;
 #define NP ((int)(sizeof(Pose) / sizeof(float)))
 
@@ -297,7 +297,8 @@ static Pose alonga(Pose p) {
 		V *f = &p.foot[i]; float r = stand().foot[i].z;
 		f->y += PERNA * .8f * sstep(9, 24, f->y);  // patas no ar acompanham o corpo
 		if (f->y < 9) f->z = r + (f->z - r) * 1.2f; // passos maiores
-		f->x *= .8f;
+		float ar = sstep(38, 48, f->y); // a pata que lava o rosto passa por fora dele
+		f->x *= mixf(.8f, 1.25f, ar); f->z += 5 * ar;
 	}
 	return p;
 }

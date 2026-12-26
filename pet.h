@@ -17,7 +17,7 @@ static float scale = .8f, PX; // PX = pixels por unidade do modelo
 static int FW, FH, OX, OY;    // janela e o ponto do chão dentro dela
 static void measure(void) {
 	PX = 1.4f * scale;
-	FW = (int)(112 * PX); FH = (int)(100 * PX); OX = FW / 2; OY = (int)(76 * PX);
+	FW = (int)(112 * PX); FH = (int)(106 * PX); OX = FW / 2; OY = (int)(80 * PX);
 }
 
 // ---------- entrada ----------
@@ -111,7 +111,7 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 	for (int b = 0; b < 2; b++) { // levanta, bate no ponto do clique, volta
 		float t = p->hit[b], sx = b ? 1 : -1, d = sstep(.07f, .125f, t);
 		float w = t < .2f ? sstep(0, .04f, t) : 1 - sstep(.2f, .42f, t);
-		V to = EM_PE ? mixv(v(sx * 15, 38, 9), v(sx * 1.8f, 8.5f, 14.5f), d)
+		V to = EM_PE ? mixv(tipo == PINGUIM ? v(sx * 17, 30, 18) : v(sx * 15, 38, 9), v(sx * 1.8f, 8.5f, 14.5f), d)
 			: mixv(v(sx * 15, 31, 20), v(sx * 1.5f, 4.2f, 22.5f), d);
 		p->paw[b] = ease(p->paw[b], w, 48, dt);
 		p->pawpos[b] = mixv(p->pawpos[b], to, 1 - expf(-55 * dt));
@@ -216,6 +216,7 @@ static Pose a_blend(const Pet *p, Pose r, float on) {
 	r.mouth += (.7f - r.mouth) * clampf(arma, 0, 1);
 	for (int b = 0; b < 2; b++) r.grip[b] += (.1f - r.grip[b]) * up; // carregando: bate as asas parada
 	r.flap += (.3f + .45f * sinf(p->lspin * 2) - r.flap) * up;
+	r.tilt += (.8f - r.tilt) * up;
 	r = lerp(r, a_ballp(), p->ball);
 	r.yoff += 3 * p->ball * fabsf(sinf(p->roll)); r.tumble = p->roll * sstep(0, .5f, p->ball);
 	r.lift += 6 * p->load * (1 - p->ball); r.lspin += p->lspin * p->load;

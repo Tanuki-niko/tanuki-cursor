@@ -50,7 +50,7 @@ static Pose p_run(float t) { // desliza de barriga, remando com as nadadeiras
 	float g = sinf(t * TAU), c = cosf(t * TAU);
 	p.pelvis = v(0, 11, -9); p.chest = v(0, 11.5f, 3); p.head = v(0, 21, 14); p.hpitch = -.1f + .05f * c;
 	p.foot[0] = v(21, 13 + 5 * g, -8 - 4 * c); p.foot[1] = v(-21, 13 + 5 * g, -8 - 4 * c);
-	p.foot[2] = v(5, 9 + 1.5f * c, -22); p.foot[3] = v(-5, 9 - 1.5f * c, -22);
+	p.foot[2] = v(5, 9 + 1.5f * c, -20); p.foot[3] = v(-5, 9 - 1.5f * c, -20);
 	p.yoff = .5f + .7f * g; p.hroll = .04f * g; p.mouth = .5f; p.leaf = -.5f + .2f * g;
 	p.flap = .25f * g;
 	return p;
@@ -163,10 +163,10 @@ static void p_build(Scene *s, Pose p, float yaw) {
 		V sh = add(p.chest, mv(B, v(sx * 9, 1, 0)));
 		M A = eixos(sub(p.foot[i], sh), mv(B, v(0, .5f, .86f))); // x = a borda da frente
 		q[0] = GO(A, sh); q[1] = GO(mm(A, rx(p.flap)), add(sh, mul(A.c[1], NADADEIRA)));
-		// o pé não dobra; deitado, a sola vira para trás junto com o corpo
+		// o pé não dobra; deitado, os dedos apontam para trás
 		V j = add(p.pelvis, mv(B, v(sx * 5, -4, 1))), f = p.foot[2 + i];
 		s->o[O_ARM + i * 9 + 6] = GO(eixos(sub(f, j), v(1, 0, 0)), j);
-		V d = norm(mixv(v(0, 0, 1), B.c[2], clampf((B.c[1].z - .3f) * 2, 0, 1)));
+		V d = norm(mixv(v(0, 0, 1), v(0, -.75f, -.66f), clampf((B.c[1].z - .3f) * 2, 0, 1)));
 		s->o[O_ARM + i * 9 + 8] = GO(eixos(add(d, v(0, .55f * p.upright, 0)), v(1, 0, 0)), f);
 	}
 	// a cauda é um toquinho: um osso só

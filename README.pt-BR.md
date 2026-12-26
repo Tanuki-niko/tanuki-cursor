@@ -176,34 +176,40 @@ cursor do sistema; os que desenham o próprio cursor não são percebidos.
 
 ## Seu próprio personagem
 
-Os personagens são arquivos `.glb`. Além do tanuki, tem um gatinho,
-**[gatinho.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/gatinho/gatinho.glb)**, e uma menina,
-**[hanako.glb](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb)**. Todos ficam em [`personagens/`](personagens).
+Os personagens são arquivos `.glb`. Além do tanuki, tem um gatinho, uma raposinha, um
+lobo-guará, um pinguim, uma arara-azul e uma menina, a Hanako. Todos ficam em [`personagens/`](personagens), com fotos e
+links para baixar.
 
 - **Windows:** botão direito no ícone perto do relógio → **Trocar personagem...** e escolha o arquivo. O programa
   lembra dele da próxima vez, então deixe o arquivo no mesmo lugar. **Voltar ao tanuki** desfaz.
 - **Linux:** abra **Tanuki Cursor: trocar personagem** no menu de aplicativos. A cada vez ele passa para o próximo, e a
-  escolha fica guardada. O gatinho e a Hanako já vêm instalados. Para colocar outro, ponha o `.glb` em
+  escolha fica guardada. Os de `personagens/` já vêm instalados. Para colocar outro, ponha o `.glb` em
   `~/.local/share/tanuki-cursor/characters`: ele aparece na hora, sem reiniciar nada. Se você salvar o arquivo de novo
   pelo Blender, ele recarrega.
 
 Para fazer o seu, abra um destes no Blender e mantenha a armação: o programa move os ossos pelo nome, então não precisa
 animar nada.
 
-- **Um bicho, de quatro patas:** `personagens/gatinho/gatinho.blend`
+- **Um bicho, de quatro patas:** `personagens/gatinho/gatinho.blend` ou `personagens/raposinha/raposinha.blend`
+- **Um bicho de pernas compridas e pescoço:** `personagens/lobo-guara/lobo-guara.blend`. Serve também para veado ou cavalo.
+- **Um pinguim, com nadadeiras:** `personagens/pinguim/pinguim.blend`. Anda gingando e, com pressa, desliza de barriga.
+- **Uma ave que voa:** `personagens/arara-azul/arara-azul.blend`. Modele as asas abertas: o programa fecha.
 - **Uma pessoa, em pé:** `personagens/hanako-blender/hanako.blend`. Modele as mãos abertas: o programa fecha.
 
+O programa reconhece o esqueleto por um osso que só ele tem: `hand.L` (gente), `flipper_1.L` (pinguim), `wing_1.L` (ave) ou
+`neck` sem asas (pernas compridas). Então mantenha pelo menos esse osso.
+
 1. Modele em cima do esqueleto, na mesma pose, sem mover nem renomear os ossos.
-2. Prenda o corpo com **Ctrl+P → Com pesos automáticos**. Prenda as peças da cabeça no osso `head`, e um
-   chapéu ou folha no `hat`.
+2. Prenda o corpo com **Ctrl+P → Com pesos automáticos**. Prenda as peças da cabeça no osso `head`, um
+   chapéu ou folha no `hat` e a metade de baixo do bico no `jaw`.
 3. Objetos com estes nomes só aparecem na hora certa: `eyes_open`, `eyes_closed`, `eyes_dizzy`,
    `mouth_open`, `mouth_closed` e, para pessoas, `eyes_magic` (enquanto algo carrega).
 4. Para as cores, use a cor base do material ou um atributo de cor. Imagens de textura ainda não são lidas.
    A cor de um material chamado `accent` vale para as estrelas e o efeito do clique.
 5. Exporte como **glTF Binary (.glb)**. Se pintou com atributo de cor, deixe as cores de vértice em *Active*.
 
-Os scripts em `modelos/` montam os três personagens:
-`blender -b -P modelos/tanuki.py`. Depois de mudar o tanuki, compile de novo: o modelo vai dentro do programa.
+Os scripts em `modelos/` montam todos os personagens: `blender -b -P modelos/tanuki.py`. Para ver o seu em todas as poses
+sem abrir o programa, no Linux: `make fotos && modelos/fotos seu.glb foto.png tudo`. Depois de mudar o tanuki, compile de novo: o modelo vai dentro do programa.
 
 ## Arquivos
 
@@ -216,6 +222,7 @@ Os scripts em `modelos/` montam os três personagens:
 - `pet.h`: comportamento, igual em todas as versões
 - `pose.h`: esqueleto e poses
 - `pessoa.h`: o mesmo, para quem anda em pé
+- `pinguim.h`, `ave.h`: o mesmo, para pinguins e aves
 - `modelos/`: o tanuki, em arquivo do Blender e `.glb`, e os scripts
 - `personagens/`: os outros personagens, e como mandar o seu
 - `modelo.h`: lê o `.glb`, liga os ossos à pose e desenha

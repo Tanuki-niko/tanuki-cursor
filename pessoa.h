@@ -164,8 +164,6 @@ static void g_build(Scene *s, Pose p, float yaw) {
 	M R = mm(rx(p.tumble), mm(ry(yaw), rz(p.roll)));
 	V c = v(0, 15, 0); // centro da cambalhota
 	V co = sub(c, mv(rx(p.tumble), c)), o = v(0, p.yoff, 0);
-#define GW(q) add(co, mv(R, add(q, o)))
-#define GO(m_, q) (Osso){mm(R, m_), GW(q)}
 	V up = norm(sub(p.chest, p.pelvis)), rt = norm(cross(up, v(0, 0, 1)));
 	M B = {{rt, up, cross(rt, up)}};
 	s->pel = GW(p.pelvis); s->chest = GW(p.chest);

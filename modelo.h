@@ -26,7 +26,10 @@ static const char *OSSO[NOSSO] = {"hips", "chest", "belly", "head", "hat",
 	"tail_1", "tail_2", "tail_3", "tail_4",
 	// só gente
 	"arm.L", "forearm.L", "hand.L", "fingers_1.L", "fingers_2.L", "thumb.L", "leg.L", "shin.L", "foot.L",
-	"arm.R", "forearm.R", "hand.R", "fingers_1.R", "fingers_2.R", "thumb.R", "leg.R", "shin.R", "foot.R"};
+	"arm.R", "forearm.R", "hand.R", "fingers_1.R", "fingers_2.R", "thumb.R", "leg.R", "shin.R", "foot.R",
+	// pernaltas e aves; bico; pinguim; aves
+	"neck", "jaw", "flipper_1.L", "flipper_2.L", "flipper_1.R", "flipper_2.R",
+	"wing_1.L", "wing_2.L", "wing_3.L", "wing_1.R", "wing_2.R", "wing_3.R"};
 // Objetos com estes nomes só aparecem na hora certa
 enum { P_SEMPRE, P_OPEN, P_CLOSED, P_DIZZY, P_MOUTH, P_SHUT, P_MAGIC, NPARTE };
 static const char *PARTE[NPARTE] = {"", "eyes_open", "eyes_closed", "eyes_dizzy", "mouth_open", "mouth_closed", "eyes_magic"};
@@ -41,7 +44,7 @@ static struct {
 	float cor[3]; // a das estrelas e do clique
 } Mod;
 // o que está sendo lido: só vai para Mod se o arquivo inteiro prestar
-static struct { Vert *v; uint32_t *i; int nv, ni, npeca; Peca peca[64]; bool gente, magia; float cor[3]; } Ler;
+static struct { Vert *v; uint32_t *i; int nv, ni, npeca; Peca peca[64]; bool tem[NOSSO], magia; float cor[3]; } Ler;
 static jmp_buf volta; static const char *erro;
 static void falha(const char *m) { erro = m; longjmp(volta, 1); }
 
@@ -148,7 +151,7 @@ static void ler(const uint8_t *b, long n) {
 			for (J *o = jn->kid; o && k < 256; o = o->next, k++) {
 				int id = nome(jget(jat(jget(g, "nodes"), (int)o->num), "name"), OSSO, NOSSO);
 				mapa[k] = id < 0 ? O_HIPS : id; nosso += id >= 0;
-				if (id == O_ARM + 2) Ler.gente = true;
+				if (id >= 0) Ler.tem[id] = true;
 			}
 			int part = nome(jget(no, "name"), PARTE, NPARTE); if (part < 0) part = P_SEMPRE;
 			if (part == P_MAGIC) Ler.magia = true;
@@ -202,7 +205,9 @@ static bool ler_glb(const uint8_t *b, long n) {
 	if (erro) { free(Ler.v); free(Ler.i); return false; }
 	free(Mod.v); free(Mod.i);
 	Mod.v = Ler.v; Mod.i = Ler.i; Mod.nv = Ler.nv; Mod.ni = Ler.ni; Mod.npeca = Ler.npeca;
-	memcpy(Mod.peca, Ler.peca, sizeof Mod.peca); Mod.magia = Ler.magia; memcpy(Mod.cor, Ler.cor, sizeof Mod.cor); gente = Ler.gente;
+	memcpy(Mod.peca, Ler.peca, sizeof Mod.peca); Mod.magia = Ler.magia; memcpy(Mod.cor, Ler.cor, sizeof Mod.cor);
+	// cada esqueleto tem um osso que só ele usa
+	tipo = Ler.tem[O_ARM + 2] ? GENTE : Ler.tem[O_FLIPPER] ? PINGUIM : Ler.tem[O_WING] ? AVE : Ler.tem[O_NECK] ? PERNALTA : BICHO;
 	return true;
 }
 static bool ler_modelo(FILE *f) {
@@ -234,15 +239,17 @@ static Osso cone(V a, V b, V lado) { // y vai de a até b, com o comprimento de 
 }
 static void ossos(const Scene *s, Osso *o) {
 	for (int i = 0; i < NOSSO; i++) o[i] = (Osso){{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}, {0, 0, 0}};
-	if (gente) { for (int i = 0; i < NOSSO; i++) if (dot(s->o[i].m.c[1], s->o[i].m.c[1]) > 0) o[i] = s->o[i]; return; }
+	if (EM_PE) { for (int i = 0; i < NOSSO; i++) if (dot(s->o[i].m.c[1], s->o[i].m.c[1]) > 0) o[i] = s->o[i]; return; }
 	// o corpo estica entre o quadril e o peito, sem achatar as pontas
 	Osso c = cone(s->p[0].a, s->p[0].b, s->right); o[O_BELLY] = c;
 	c.m.c[1] = norm(c.m.c[1]); o[O_HIPS] = c; c.o = s->p[0].b; o[O_CHEST] = c;
 	o[O_BELLY].o = add(c.o = o[O_BELLY].o, mul(s->up, -PANCA * s->ps.upright)); // a pança estufa em pé
 	o[O_HEAD] = (Osso){s->hm, s->hc}; o[O_HAT] = (Osso){s->lm, s->lc};
+	if (alto) o[O_NECK] = s->o[O_NECK];
 	// patas e rabo não esticam: a distância até o osso seguinte se ajeita na mistura dos pesos
 	for (int i = 0; i < 16; i++) { Osso *q = &o[O_LEG + i]; *q = cone(s->p[2 + i].a, s->p[2 + i].b, s->right); q->m.c[1] = norm(q->m.c[1]); }
 }
+_Static_assert(NOSSO * 3 == 153, "mude também o tamanho de BO no shader");
 static Osso inverso(Osso o) { // os eixos são perpendiculares: a inversa é a transposta sobre o quadrado
 	V a = mul(o.m.c[0], 1 / dot(o.m.c[0], o.m.c[0])), b = mul(o.m.c[1], 1 / dot(o.m.c[1], o.m.c[1])), c = mul(o.m.c[2], 1 / dot(o.m.c[2], o.m.c[2]));
 	Osso r = {{{{a.x, b.x, c.x}, {a.y, b.y, c.y}, {a.z, b.z, c.z}}}, {0, 0, 0}};
@@ -255,7 +262,7 @@ static void modelo_gl(void) {
 	static const char VS[] = "#version\nprecision highp float;\n"
 		"layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c;\n"
 		"layout(location=3) in vec4 j; layout(location=4) in vec4 w; layout(location=5) in vec4 c2;\n"
-		"uniform vec4 BO[117]; uniform vec4 cam; uniform vec2 modo;\n" // cam: escala x, y e deslocamento
+		"uniform vec4 BO[153]; uniform vec4 cam; uniform vec2 modo;\n" // cam: escala x, y e deslocamento
 		"out vec3 no, co;\n"
 		"void main() { vec4 a = vec4(0.), b = a, d = a;\n"
 		"for (int i = 0; i < 4; i++) { int k = int(j[i]) * 3; a += w[i] * BO[k]; b += w[i] * BO[k+1]; d += w[i] * BO[k+2]; }\n"
@@ -310,10 +317,10 @@ static void modelo_desenha(const Scene *s, float ox, float oy) {
 		if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) die("a placa não aceitou o desenho do modelo");
 	}
 	static Osso rest[NOSSO]; static int pronto = -1; Osso o[NOSSO]; float B[NOSSO * 3][4];
-	if (pronto != gente) { // a pose em que o modelo foi feito: gente fica com as mãos abertas
-		Scene r; Pose p = gente ? g_stand() : stand(); p.grip[0] = p.grip[1] = 0; monta(&r, p, 0); ossos(&r, rest);
+	if (pronto != tipo) {
+		Scene r; monta(&r, repouso(), 0); ossos(&r, rest);
 		for (int i = 0; i < NOSSO; i++) rest[i] = inverso(rest[i]);
-		pronto = gente;
+		pronto = tipo;
 	}
 	ossos(s, o);
 	for (int i = 0; i < NOSSO; i++) {
@@ -333,8 +340,8 @@ static void modelo_desenha(const Scene *s, float ox, float oy) {
 	int boca = olho == P_DIZZY ? 0 : p->mouth > .3f ? P_MOUTH : P_SHUT;
 	for (int i = 0; i < Mod.npeca; i++) {
 		Peca *q = &Mod.peca[i];
-		if (q->part == P_SEMPRE || q->part == olho || q->part == boca || (!gente && q->part == P_MOUTH && p->mouth > .3f)) {
-			glUniform2f(Mod.umodo, gente ? 0 : sstep(.3f, .7f, p->upright), q->part != P_SEMPRE); // olhos e boca não têm sombra
+		if (q->part == P_SEMPRE || q->part == olho || q->part == boca || (tipo != GENTE && q->part == P_MOUTH && p->mouth > .3f)) {
+			glUniform2f(Mod.umodo, EM_PE ? 0 : sstep(.3f, .7f, p->upright), q->part != P_SEMPRE); // olhos e boca não têm sombra
 			glDrawElements(GL_TRIANGLES, q->count, GL_UNSIGNED_INT, (void *)(q->first * sizeof(uint32_t)));
 		}
 	}

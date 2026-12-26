@@ -44,7 +44,7 @@ static void desenha(const Scene *s, float yaw, float t, float pop, float dot, fl
 	glUniform2f(umira, dot, load);
 	glUniform3f(ufx, s->ps.zzz, s->ps.stars, t);
 	glUniform2f(uorigin, ox, oy);
-	glUniform4f(umagic, s->magic.x, s->magic.y, s->magic.z, s->ps.magic); glUniform1f(ugente, gente);
+	glUniform4f(umagic, s->magic.x, s->magic.y, s->magic.z, s->ps.magic); glUniform1f(ugente, EM_PE);
 	glUniform3fv(ucor, 1, Mod.cor);
 	glDrawArrays(GL_TRIANGLES, 0, 3);
 }

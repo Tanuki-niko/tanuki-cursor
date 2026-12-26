@@ -22,7 +22,7 @@ NOMES = default left_ptr arrow pointer hand1 hand2 pointing_hand text xterm ibea
 	top_side bottom_side top_left_corner top_right_corner bottom_left_corner bottom_right_corner \
 	zoom-in zoom-out center_ptr right_ptr top_left_arrow draft pencil wayland-cursor
 
-DESENHO = pose.h pessoa.h pet.h gpu.h modelo.h modelos/tanuki.glb
+DESENHO = pose.h pessoa.h pinguim.h ave.h pet.h gpu.h modelo.h modelos/tanuki.glb
 all: tanuki-cursor
 
 layer-shell.h: wlr-layer-shell-unstable-v1.xml ; wayland-scanner client-header $< $@
@@ -113,6 +113,12 @@ install-system: all desktop
 	chmod 755 $(RAIZ)/bin/tanuki-cursor
 	install -Dm644 desktop/70-tanuki-mouse.rules $(RAIZ)/lib/udev/rules.d/70-tanuki-mouse.rules
 
+# fotografa um personagem com o desenho do programa, sem abrir janela:
+#   make fotos && modelos/fotos personagens/gatinho/gatinho.glb foto.png
+fotos: modelos/fotos
+modelos/fotos: modelos/fotos.c $(DESENHO) frag.h
+	$(CC) $(CFLAGS) $< -o $@ -lEGL -lGLESv2 -lz -lm
+
 # versão para Windows, compilada no Linux com o mingw-w64
 windows: windows/tanuki-cursor.exe
 MINGW = x86_64-w64-mingw32
@@ -122,6 +128,6 @@ windows/tanuki-cursor.exe: windows/tanuki-win.c windows/tanuki.rc windows/tanuki
 		-lopengl32 -lgdi32 -ldwmapi -lshell32 -ladvapi32 -lcomdlg32
 
 clean:
-	rm -f $(GEN) tanuki-cursor windows/recursos.o desktop/tanuki-cursor desktop/kwin.h
+	rm -f $(GEN) tanuki-cursor modelos/fotos windows/recursos.o desktop/tanuki-cursor desktop/kwin.h
 
-.PHONY: all desktop extras tira-extras ponto-e-extensao install-system install-desktop uninstall-desktop windows tema install uninstall clean
+.PHONY: all desktop fotos extras tira-extras ponto-e-extensao install-system install-desktop uninstall-desktop windows tema install uninstall clean

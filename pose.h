@@ -17,6 +17,7 @@ static V cross(V a, V b) {
 	return v(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 }
 static V mixv(V a, V b, float t) { return add(mul(a, 1 - t), mul(b, t)); }
+static float mixf(float a, float b, float t) { return a + (b - a) * t; }
 static float clampf(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
 static float sstep(float a, float b, float x) {
 	x = clampf((x - a) / (b - a), 0, 1);
@@ -45,7 +46,8 @@ typedef struct {
 	float zzz, stars;
 	float tumble;                // bolinha rolando
 	float lift, lspin;           // folha flutuando e girando
-	float magic, grip[2];        // só gente: círculo mágico; mãos, 0 abertas e 1 fechadas
+	float magic, grip[2];        // só gente: círculo mágico; mãos (nas aves, asas), 0 abertas e 1 fechadas
+	float flap;                  // só aves: ângulo das asas
 } Pose;
 #define NP ((int)(sizeof(Pose) / sizeof(float)))
 
@@ -244,7 +246,8 @@ static Pose dizzy(float c, float dir) {
 #define NPRIM 18
 enum { FUR, DARK, TAIL };
 // os ossos de cada personagem; os nomes estão em modelo.h
-enum { O_HIPS, O_CHEST, O_BELLY, O_HEAD, O_HAT, O_LEG, O_TAIL = O_LEG + 12, O_ARM = O_TAIL + 4, NOSSO = O_ARM + 18 };
+enum { O_HIPS, O_CHEST, O_BELLY, O_HEAD, O_HAT, O_LEG, O_TAIL = O_LEG + 12, O_ARM = O_TAIL + 4, O_NECK = O_ARM + 18, O_JAW,
+	O_FLIPPER, O_WING = O_FLIPPER + 4, NOSSO = O_WING + 6 };
 typedef struct { M m; V o; } Osso; // ponto = o + m * p
 typedef struct { V a, b; float ra, rb; int mat; float blend; } Prim; // cone arredondado
 typedef struct {
@@ -252,7 +255,8 @@ typedef struct {
 	V hc; M hm, lm; V lc;           // cabeça e folha
 	V pel, chest, right, up;        // para pintar a barriga
 	V tip, tailroot;
-	Osso o[NOSSO]; V magic;         // só gente: ossos já prontos e o centro do círculo mágico
+	Osso o[NOSSO];                  // ossos já prontos; build() só preenche o pescoço
+	V magic;                        // só gente: o centro do círculo mágico
 	Pose ps;
 } Scene;
 
@@ -265,8 +269,41 @@ static V bent(V q, float bend) {
 	float a = bend * sstep(6, -16, q.z);
 	return mv(ry(a), q);
 }
+// eixos de um osso que aponta para y, com x o mais perto possível de lado
+static M eixos(V y, V lado) {
+	y = norm(y); V x = norm(sub(lado, mul(y, dot(lado, y))));
+	return (M){{x, y, cross(x, y)}};
+}
+// do lugar no corpo para o lugar no mundo, dentro das funções que montam o esqueleto
+#define GW(q) add(co, mv(R, add(q, o)))
+#define GO(m_, q) (Osso){mm(R, m_), GW(q)}
+// a cabeça, o bico e o que balança em cima dela, iguais no pinguim e na ave
+static void cabeca(Scene *s, Pose p, M R, V hc) {
+	s->hc = hc; s->hm = mm(R, mm(ry(p.hyaw), mm(rx(p.hpitch), rz(p.hroll))));
+	s->lc = add(hc, mv(s->hm, v(0, 13 + p.lift, 1)));
+	s->lm = mm(s->hm, mm(ry(p.lspin), mm(rz(p.leaf * .45f), rx(-p.leaf * .4f))));
+	s->o[O_HEAD] = (Osso){s->hm, hc}; s->o[O_HAT] = (Osso){s->lm, s->lc};
+	s->o[O_JAW] = (Osso){mm(s->hm, rx(.42f * clampf(p.mouth, 0, 1.4f))), add(hc, mv(s->hm, v(0, -3, 7)))};
+}
+// Pernalta: o mesmo bicho com pernas compridas e pescoço. Usa as poses do tanuki e
+// só levanta o que está longe do chão, assim deitado ele continua deitado
+static bool alto;
+#define PERNA 11.f
+static Pose alonga(Pose p) {
+	V *q[3] = {&p.pelvis, &p.chest, &p.head};
+	for (int i = 0; i < 3; i++) q[i]->y += PERNA * sstep(11.5f, 18, q[i]->y);
+	p.head.y += 3 * sstep(16, 30, p.head.y);
+	for (int i = 0; i < 4; i++) {
+		V *f = &p.foot[i]; float r = stand().foot[i].z;
+		f->y += PERNA * .8f * sstep(9, 24, f->y);  // patas no ar acompanham o corpo
+		if (f->y < 9) f->z = r + (f->z - r) * 1.2f; // passos maiores
+		f->x *= .8f;
+	}
+	return p;
+}
 static void build(Scene *s, Pose p, float yaw) {
 	memset(s, 0, sizeof *s);
+	if (alto) p = alonga(p);
 	s->ps = p;
 	M R = mm(rx(p.tumble), mm(ry(yaw), rz(p.roll)));
 	V c = v(0, 15, 0); // centro da bolinha
@@ -283,7 +320,7 @@ static void build(Scene *s, Pose p, float yaw) {
 		pr, pr - 1, FUR, 6);
 	for (int i = 0; i < 4; i++) {
 		int front = i < 2; float sx = i % 2 ? -1 : 1;
-		V j = add(front ? p.chest : p.pelvis, v(sx * (front ? 7 : 7.5f), -3 + 3 * p.upright * front, front ? 1 : 0));
+		V j = add(front ? p.chest : p.pelvis, v(sx * (alto ? 5 : front ? 7 : 7.5f), -3 + 3 * p.upright * front, front ? 1 : 0));
 		V f = p.foot[i], knee = mixv(j, f, .55f);
 		knee.z += front ? -1 : 1.5f;
 		cap(s, W(j), W(knee), front ? 5.4f : 6.4f, 4.7f, DARK, 4);
@@ -305,6 +342,10 @@ static void build(Scene *s, Pose p, float yaw) {
 	s->tip = W(q);
 	// cabeça
 	s->hc = W(p.head);
+	if (alto) { // o pescoço estica do peito até a cabeça
+		V nb = W(add(p.chest, v(0, 3, 3 - 3 * p.upright))), n = sub(s->hc, nb); M N = eixos(n, R.c[0]);
+		N.c[1] = n; s->o[O_NECK] = (Osso){N, nb};
+	}
 	s->hm = mm(R, mm(ry(p.hyaw), mm(rx(p.hpitch), rz(p.hroll))));
 	s->lc = add(s->hc, mv(s->hm, v(0, 13.2f + p.lift, 1)));
 	s->lm = mm(s->hm, mm(ry(.5f + p.lspin), mm(rz(.25f + p.leaf * .5f), rx(p.leaf * .6f))));

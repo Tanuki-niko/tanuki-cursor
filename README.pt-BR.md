@@ -56,8 +56,8 @@ a arara precisam da versão 1.3 ou mais nova.
 
 ## Windows
 
-> **Experimental.** A versão para Windows só foi testada no Linux, com o Wine, e ainda não em um PC
-> com Windows de verdade. Se você testar, [conte como foi](https://github.com/Tanuki-niko/tanuki-cursor/issues).
+> **Experimental.** A versão para Windows foi testada em um PC com Windows de verdade e no Wine. Se algo der errado
+> no seu, [conte como foi](https://github.com/Tanuki-niko/tanuki-cursor/issues).
 
 **[Baixe o tanuki-cursor.exe](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/windows/tanuki-cursor.exe)**
 e abra. Não precisa instalar. Ele pede uma placa de vídeo com OpenGL 3.3.
@@ -66,10 +66,11 @@ Na primeira vez o Windows pode mostrar "O Windows protegeu o computador", porque
 assinatura digital. Se você baixou daqui, clique em **Mais informações** e **Executar assim mesmo**.
 
 - **Ctrl+Alt+T**, ou um clique no ícone perto do relógio, chama o tanuki ou manda embora.
-- O **botão direito** no ícone abre o menu: tamanho, abrir junto com o Windows e sair. Ele fica em
+- O **botão direito** no ícone abre o menu: trocar personagem, tamanho, abrir junto com o Windows e sair. Ele fica em
   português ou, se o Windows estiver em outro idioma, em inglês.
 - Ele se esconde e devolve a seta em jogos e vídeos em tela cheia, com ou sem bordas, e quando o jogo
-  esconde o cursor.
+  esconde o cursor. Enquanto você digita, ele fica.
+- Programas de acesso remoto, como o TeamViewer, mostram o cursor do outro computador, e esse não vira ponto.
 - A seta vira um ponto preto, desenhado pelo próprio Windows. Os cursores de texto e de redimensionar
   continuam os seus. Ao sair, tudo volta. Se ele for encerrado à força e o ponto ficar, abra o tanuki
   de novo e escolha **Sair**, ou reinicie o PC.
@@ -207,8 +208,8 @@ Os personagens são arquivos `.glb`. Além do tanuki, tem um gatinho, uma raposi
 lobo-guará, um pinguim, uma arara-azul e uma menina, a Hanako. Todos ficam em [`personagens/`](personagens), com fotos e
 links para baixar.
 
-- **Windows:** botão direito no ícone perto do relógio → **Trocar personagem...** e escolha o arquivo. O programa
-  lembra dele da próxima vez, então deixe o arquivo no mesmo lugar. **Voltar ao tanuki** desfaz.
+- **Windows:** botão direito no ícone perto do relógio → **Trocar personagem...** e clique em um. Todos já vêm
+  no programa. Para usar outro, **Abrir um .glb**; ele é lembrado da próxima vez, então deixe o arquivo no mesmo lugar.
 - **Linux:** abra **Tanuki Cursor: trocar personagem** no menu de aplicativos. A cada vez ele passa para o próximo, e a
   escolha fica guardada. Os de `personagens/` já vêm instalados. Para colocar outro, ponha o `.glb` em
   `~/.local/share/tanuki-cursor/characters`: ele aparece na hora, sem reiniciar nada. Se você salvar o arquivo de novo

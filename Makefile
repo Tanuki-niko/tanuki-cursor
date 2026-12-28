@@ -122,10 +122,10 @@ modelos/fotos: modelos/fotos.c $(DESENHO) frag.h
 # versão para Windows, compilada no Linux com o mingw-w64
 windows: windows/tanuki-cursor.exe
 MINGW = x86_64-w64-mingw32
-windows/tanuki-cursor.exe: windows/tanuki-win.c windows/tanuki.rc windows/tanuki.manifest windows/tanuki.ico $(DESENHO) frag.h
+windows/tanuki-cursor.exe: windows/tanuki-win.c windows/tanuki.rc windows/tanuki.manifest windows/tanuki.ico windows/caixinha.h $(DESENHO) frag.h $(wildcard personagens/*/*.glb)
 	$(MINGW)-windres -Iwindows windows/tanuki.rc windows/recursos.o
 	$(MINGW)-gcc -O2 -Wall -s -static -municode -mwindows windows/tanuki-win.c windows/recursos.o -o $@ \
-		-lopengl32 -lgdi32 -ldwmapi -lshell32 -ladvapi32 -lcomdlg32
+		-lopengl32 -lgdi32 -ldwmapi -lshell32 -ladvapi32 -lcomdlg32 -lgdiplus
 
 clean:
 	rm -f $(GEN) tanuki-cursor modelos/fotos windows/recursos.o desktop/tanuki-cursor desktop/kwin.h

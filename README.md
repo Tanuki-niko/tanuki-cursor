@@ -56,9 +56,8 @@ penguin and the macaw need version 1.3 or newer.
 
 ## Windows
 
-> **Experimental.** The Windows version has only been tested on Linux with Wine, never on a real
-> Windows PC yet. If you try it, please [open an issue](https://github.com/Tanuki-niko/tanuki-cursor/issues)
-> and say how it went.
+> **Experimental.** The Windows version has been tried on one real Windows PC and with Wine. If something looks
+> wrong on yours, please [open an issue](https://github.com/Tanuki-niko/tanuki-cursor/issues).
 
 **[Download tanuki-cursor.exe](https://github.com/Tanuki-niko/tanuki-cursor/raw/main/windows/tanuki-cursor.exe)**
 and open it. There is nothing to install. It needs a graphics card with OpenGL 3.3.
@@ -67,10 +66,11 @@ The first time, Windows may say "Windows protected your PC", because the program
 signed. If you downloaded it from here, click **More info** and then **Run anyway**.
 
 - **Ctrl+Alt+T**, or a click on the tray icon, calls the tanuki or sends it away.
-- **Right-click** the tray icon for size, start with Windows and quit. The menu follows your Windows
+- **Right-click** the tray icon to change character, for size, start with Windows and quit. The menu follows your Windows
   language: Portuguese if that is what you use, English otherwise.
 - It hides and gives your pointer back in fullscreen games and videos, borderless or not, and
-  whenever a game hides the cursor.
+  whenever a game hides the cursor. It stays while you type.
+- Remote access programs, such as TeamViewer, show the other computer's cursor, and that one does not become a dot.
 - The arrow becomes a black dot drawn by Windows itself. Text and resize cursors stay as they are.
   Everything goes back to normal when you quit. If the program is killed and the dot stays, open it
   again and quit from the menu, or restart the PC.
@@ -208,8 +208,8 @@ Characters are `.glb` files. Besides the tanuki there are a kitten, a little fox
 wolf, a penguin, a hyacinth macaw and a girl, Hanako. All of them are in [`personagens/`](personagens), with pictures and
 download links.
 
-- **Windows:** right-click the icon near the clock → **Change character...** and pick the file. It is remembered
-  the next time, so keep the file where it is. **Back to the tanuki** undoes it.
+- **Windows:** right-click the icon near the clock → **Change character...** and click one. They all come
+  with the program. For another one, use **Open a .glb**; it is remembered the next time, so keep the file where it is.
 - **Linux:** open **Tanuki Cursor: change character** in the applications menu. Each time, it goes to the next one,
   and the choice is remembered. The ones in `personagens/` are already installed. To add another, put its `.glb` in
   `~/.local/share/tanuki-cursor/characters`: it shows up right away, with no restart. If you save the file again from

@@ -23,7 +23,7 @@
 #define NOME L"tanuki-cursor"
 #define WM_BANDEJA (WM_APP + 1)
 #define WM_ALTERNAR (WM_APP + 2)
-enum { M_ALTERNAR = 1, M_INICIAR, M_SAIR, M_TROCAR, M_TANUKI, M_TAM = 100 };
+enum { M_ALTERNAR = 1, M_INICIAR, M_SAIR, M_TROCAR, M_TAM = 100 };
 
 // Os textos seguem o idioma do Windows: português se for o caso, inglês nos demais
 static bool pt;
@@ -108,11 +108,23 @@ static int size_pct = 80;  // escolhido no menu
 static UINT dpi;
 static HDC mem; static HBITMAP bmp; static void *bits;
 
-static void resize(UINT d) {
-	dpi = d; scale = size_pct / 100.f * d / 96;
+static void tela(void) { // o tamanho do desenho, depois de mudar scale
 	measure(); gl_size();
 	glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, FW, FH);
 	glViewport(0, 0, FW, FH);
+}
+static UINT dpi_em(POINT p) {
+	static HRESULT (WINAPI *get)(HMONITOR, int, UINT *, UINT *); static bool tried;
+	if (!tried) {
+		tried = true; HMODULE sc = LoadLibraryW(L"shcore.dll");
+		if (sc) get = (void *)GetProcAddress(sc, "GetDpiForMonitor");
+	}
+	UINT x = 96, y;
+	return get && SUCCEEDED(get(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), 0, &x, &y)) && x ? x : 96;
+}
+static void resize(UINT d) {
+	dpi = d; scale = size_pct / 100.f * d / 96;
+	tela();
 	BITMAPINFO bi = {.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER), .biWidth = FW, .biHeight = FH,
 		.biPlanes = 1, .biBitCount = 32, .biCompression = BI_RGB}};
 	HBITMAP b = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
@@ -232,10 +244,43 @@ static bool fullscreen(void) {
 	for (size_t i = 0; i < sizeof shell / sizeof *shell; i++) if (!wcscmp(c, shell[i])) return false;
 	MONITORINFO mi = {.cbSize = sizeof mi}; RECT r;
 	if (!GetWindowRect(f, &r) || !GetMonitorInfoW(MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST), &mi)) return false;
+	// camadas transparentes que cobrem a tela não são jogo nem vídeo
+	if (GetWindowLongW(f, GWL_EXSTYLE) & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) return false;
 	RECT m = mi.rcMonitor;
 	if (r.left > m.left || r.top > m.top || r.right < m.right || r.bottom < m.bottom) return false;
-	// maximizada com a barra de tarefas escondida também cobre tudo, mas tem título
-	return !(IsZoomed(f) && (GetWindowLongW(f, GWL_STYLE) & WS_CAPTION) == WS_CAPTION);
+	// maximizada com a barra de tarefas escondida, ou num monitor sem barra, também
+	// cobre tudo. Programas que desenham o próprio título só têm a borda
+	return !(IsZoomed(f) && (GetWindowLongW(f, GWL_STYLE) & (WS_CAPTION | WS_THICKFRAME)));
+}
+
+// Outra janela "sempre por cima" pode passar na frente: volta para o topo na hora
+static void sobe(void) {
+	RECT a, b, c; HWND w = win; GetWindowRect(win, &a);
+	for (int i = 0; i < 64 && (w = GetWindow(w, GW_HWNDPREV)); i++)
+		// menos o nosso menu: o bichinho taparia os itens
+		if (IsWindowVisible(w) && GetWindowThreadProcessId(w, NULL) != GetCurrentThreadId() &&
+			GetWindowRect(w, &b) && IntersectRect(&c, &a, &b)) {
+			// só HWND_TOPMOST pode não bastar para quem já é "sempre por cima"
+			SetWindowPos(win, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+			SetWindowPos(win, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+			return;
+		}
+}
+
+// O cursor some em jogos e vídeos, e aí o bichinho some junto. Mas some também
+// enquanto se digita, e aí não. Na digitação a última entrada é o teclado, e
+// mexer o mouse traz o cursor de volta; num jogo ele continua escondido
+static double mexeu, mexe0; static int andou; // o último movimento do mouse, sem parar por mais de meio segundo
+static bool escondido(bool some, double t) {
+	static bool antes, digita; static double inicio;
+	if (some && !antes) {
+		LASTINPUTINFO li = {.cbSize = sizeof li};
+		digita = GetLastInputInfo(&li) && GetTickCount() - li.dwTime < 1000;
+		inicio = t; andou = 0; mexe0 = mexeu = 0;
+	}
+	antes = some;
+	if (some && andou > 40 && mexeu - mexe0 > .3) digita = false;
+	return some && !digita && t - inicio > .5; // some e volta rápido: não pisca
 }
 
 // ---------- quadro ----------
@@ -269,20 +314,12 @@ static void frame(void) {
 	double cx = ci.ptScreenPos.x, cy = ci.ptScreenPos.y, ox = hx, oy = hy;
 	if (t >= nextslow) {
 		nextslow = t + .25;
-		full = fullscreen();
-		if (!hidden) SetWindowPos(win, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-		HMONITOR m = MonitorFromPoint(ci.ptScreenPos, MONITOR_DEFAULTTONEAREST);
-		static HRESULT (WINAPI *get)(HMONITOR, int, UINT *, UINT *); static bool tried;
-		if (!tried) {
-			tried = true; HMODULE sc = LoadLibraryW(L"shcore.dll");
-			if (sc) get = (void *)GetProcAddress(sc, "GetDpiForMonitor");
-		}
-		UINT dx = 96, dy;
-		if (!get || FAILED(get(m, 0, &dx, &dy)) || !dx) dx = 96;
+		static bool antes; bool f = fullscreen(); full = f && antes; antes = f; // duas vezes seguidas, para não piscar
+		UINT dx = dpi_em(ci.ptScreenPos);
 		if (dx != dpi) resize(dx);
 	}
 	// jogo que prende o mouse também esconde o cursor, mesmo em janela
-	bool hide = full || !(ci.flags & CURSOR_SHOWING);
+	bool hide = escondido(!(ci.flags & CURSOR_SHOWING), t) || full;
 	listen(!hide);
 	read_buttons(hide);
 	if (hide) {
@@ -310,7 +347,7 @@ static void frame(void) {
 	float yaw = PIf / 2 - pet.ang, reach = 20 * PX;
 	draw(&q, yaw, hx - sinf(yaw) * reach, hy - cosf(yaw) * reach * .4078f, (float)(t - t0),
 		(fminf(pet.hit[0], pet.hit[1]) - .11f) / .26f, pet.load);
-	show(true);
+	show(true); sobe();
 	calm = fase == NORMAL && pet.rest > 2.5f && pet.act > 1.2f && pet.state != S_JOY && pet.state < S_DIZZY;
 }
 
@@ -340,31 +377,48 @@ static void tray(DWORD op) {
 	Shell_NotifyIconW(op, &n);
 }
 // ---------- personagem ----------
-#define MODELO L"personagem" // no registro: o .glb escolhido
-static bool escolhendo, outro; // a janela de escolha está aberta; não é o tanuki
-static bool abre(const wchar_t *arq) { return outro = ler_modelo(_wfopen(arq, L"rb")); }
-static void tanuki(void) {
-	ler_glb(tanuki_glb, tanuki_fim - tanuki_glb); outro = false;
-	RegDeleteKeyValueW(HKEY_CURRENT_USER, CONF, MODELO);
+#define MODELO L"personagem" // no registro: o nome de um da lista ou o caminho de um .glb
+// Os que vêm dentro do programa (tanuki.rc). O tanuki é o primeiro
+static const struct { const wchar_t *id, *pt, *en; } PERS[] = {
+	{L"", L"Tanuki", L"Tanuki"}, {L"gatinho", L"Gatinho", L"Kitten"}, {L"raposinha", L"Raposinha", L"Little fox"},
+	{L"lobo_guara", L"Lobo-guará", L"Maned wolf"}, {L"pinguim", L"Pinguim", L"Penguin"},
+	{L"arara_azul", L"Arara-azul", L"Hyacinth macaw"}, {L"hanako", L"Hanako", L"Hanako"}};
+#define NPERS (int)(sizeof PERS / sizeof *PERS)
+static bool escolhendo;      // a janela de escolha está aberta
+static wchar_t atual[1024];  // "" = o tanuki
+
+static bool carrega(const wchar_t *nome) { // se não der, continua o que estava
+	if (!*nome) return ler_glb(tanuki_glb, tanuki_fim - tanuki_glb);
+	if (wcschr(nome, L'\\')) return ler_modelo(_wfopen(nome, L"rb"));
+	HRSRC r = FindResourceW(NULL, nome, RT_RCDATA);
+	return r && ler_glb(LockResource(LoadResource(NULL, r)), SizeofResource(NULL, r));
 }
-static void trocar(void) {
+static bool abre(const wchar_t *nome) {
+	bool ok = carrega(nome);
+	if (ok && nome != atual) wcscpy(atual, nome);
+	return ok;
+}
+static void escolhe(const wchar_t *nome) {
+	if (abre(nome)) {
+		if (*nome) RegSetKeyValueW(HKEY_CURRENT_USER, CONF, MODELO, REG_SZ, nome, (DWORD)((wcslen(nome) + 1) * sizeof *nome));
+		else RegDeleteKeyValueW(HKEY_CURRENT_USER, CONF, MODELO);
+		return;
+	}
+	wchar_t w[512]; MultiByteToWideChar(CP_UTF8, 0, erro ? erro : "", -1, w, 512);
+	MessageBoxW(NULL, w, T(L"Não deu para trocar", L"Could not change it"), MB_ICONWARNING | MB_SETFOREGROUND);
+}
+static void arquivo(HWND dono) {
 	static wchar_t arq[1024]; arq[0] = 0;
-	OPENFILENAMEW o = {.lStructSize = sizeof o, .lpstrFile = arq, .nMaxFile = 1024,
+	OPENFILENAMEW o = {.lStructSize = sizeof o, .hwndOwner = dono, .lpstrFile = arq, .nMaxFile = 1024,
 		.lpstrFilter = T(L"Personagem (*.glb)\0*.glb\0", L"Character (*.glb)\0*.glb\0"),
 		.lpstrTitle = T(L"Escolha um personagem", L"Choose a character"),
 		.Flags = OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | OFN_EXPLORER};
 	escolhendo = true; SetTimer(ctl, 1, 16, NULL);
-	if (GetOpenFileNameW(&o)) {
-		bool antes = outro;
-		if (abre(arq)) RegSetKeyValueW(HKEY_CURRENT_USER, CONF, MODELO, REG_SZ, arq, (DWORD)((wcslen(arq) + 1) * sizeof *arq));
-		else {
-			outro = antes; // continua o que estava
-			wchar_t w[512]; MultiByteToWideChar(CP_UTF8, 0, erro, -1, w, 512);
-			MessageBoxW(NULL, w, T(L"Não deu para trocar", L"Could not change it"), MB_ICONWARNING | MB_SETFOREGROUND);
-		}
-	}
+	if (GetOpenFileNameW(&o)) escolhe(arq);
 	KillTimer(ctl, 1); escolhendo = false;
 }
+#include "caixinha.h"
+
 static void menu(void) {
 	if (escolhendo) return;
 	HMENU m = CreatePopupMenu(), z = CreatePopupMenu(); POINT c; GetCursorPos(&c);
@@ -375,7 +429,6 @@ static void menu(void) {
 		: T(L"Mandar embora\tCtrl+Alt+T", L"Send it away\tCtrl+Alt+T"));
 	AppendMenuW(m, MF_POPUP, (UINT_PTR)z, T(L"Tamanho", L"Size"));
 	AppendMenuW(m, MF_STRING, M_TROCAR, T(L"Trocar personagem...", L"Change character..."));
-	if (outro) AppendMenuW(m, MF_STRING, M_TANUKI, T(L"Voltar ao tanuki", L"Back to the tanuki"));
 	AppendMenuW(m, MF_STRING | (autostart() ? MF_CHECKED : 0), M_INICIAR,
 		T(L"Abrir junto com o Windows", L"Start with Windows"));
 	AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -386,8 +439,7 @@ static void menu(void) {
 	KillTimer(ctl, 1); DestroyMenu(m);
 	PostMessageW(ctl, WM_NULL, 0, 0);
 	if (r == M_ALTERNAR) toggle();
-	else if (r == M_TROCAR) trocar();
-	else if (r == M_TANUKI) tanuki();
+	else if (r == M_TROCAR) abre_caixa();
 	else if (r == M_INICIAR) set_autostart(!autostart());
 	else if (r == M_SAIR) { leaving = true; leave(); }
 	else if (r >= M_TAM && r < M_TAM + 4) {
@@ -404,8 +456,14 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
 	case WM_INPUT: {
 		RAWINPUT r; UINT n = sizeof r;
 		if (GetRawInputData((HRAWINPUT)l, RID_INPUT, &r, &n, sizeof(RAWINPUTHEADER)) != (UINT)-1 &&
-			r.header.dwType == RIM_TYPEMOUSE && (r.data.mouse.usButtonFlags & RI_MOUSE_WHEEL))
-			wheel += (SHORT)r.data.mouse.usButtonData / (float)WHEEL_DELTA;
+			r.header.dwType == RIM_TYPEMOUSE) {
+			if (r.data.mouse.usButtonFlags & RI_MOUSE_WHEEL) wheel += (SHORT)r.data.mouse.usButtonData / (float)WHEEL_DELTA;
+			int d = abs((int)r.data.mouse.lLastX) + abs((int)r.data.mouse.lLastY);
+			if (d) {
+				double t = now(); if (t - mexeu > .5) { mexe0 = t; andou = 0; }
+				mexeu = t; andou += r.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE ? 1 : d;
+			}
+		}
 		break; // o Windows ainda precisa limpar a mensagem
 	}
 	case WM_HOTKEY: case WM_ALTERNAR: toggle(); return 0;

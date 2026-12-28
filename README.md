@@ -31,7 +31,8 @@ The first version, drawn only with formulas on the GPU, lives in the
 <td align="center" width="50%"><img src="personagens/arara-azul/foto.png" width="360" alt="Hyacinth macaw"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/arara-azul/arara-azul.glb"><b>Hyacinth macaw</b></a>: flies, and clicks with its beak</td>
 </tr>
 <tr>
-<td align="center" width="50%" colspan="2"><img src="personagens/hanako-blender/foto.png" width="360" alt="Hanako"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb"><b>Hanako</b></a>: opens a magic circle while loading</td>
+<td align="center" width="50%"><img src="personagens/calopsita/foto.png" width="360" alt="Cockatiel"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/calopsita/calopsita.glb"><b>Cockatiel</b></a>: whistles, raises its crest and asks for head scratches</td>
+<td align="center" width="50%"><img src="personagens/hanako-blender/foto.png" width="360" alt="Hanako"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb"><b>Hanako</b></a>: opens a magic circle while loading</td>
 </tr>
 </table>
 
@@ -39,8 +40,13 @@ Click many times in a row and they jump for joy:
 
 ![The tanuki, the kitten, the fox and the maned wolf jumping for joy](docs/pulinho.gif)
 
+The cockatiel has mannerisms of its own: it sings with heart-shaped wings, dances, scratches its head with a foot, flattens
+its crest to fly, bows for head scratches when you hold the button still, and sleeps with its beak tucked in its back:
+
+![The cockatiel singing, dancing, scratching its head, flying, asking for head scratches and sleeping](docs/calopsita.gif)
+
 Click a name to download its `.glb`, and see [how to use it or make your own](#your-own-character). The maned wolf, the
-penguin and the macaw need version 1.3 or newer.
+penguin and the macaw need version 1.3 or newer; the cockatiel needs one newer than 1.3.
 
 ## What it does
 
@@ -205,7 +211,7 @@ contents are captured. Programs that draw their own cursor go unnoticed.
 ## Your own character
 
 Characters are `.glb` files. Besides the tanuki there are a kitten, a little fox, a maned
-wolf, a penguin, a hyacinth macaw and a girl, Hanako. All of them are in [`personagens/`](personagens), with pictures and
+wolf, a penguin, a hyacinth macaw, a cockatiel and a girl, Hanako. All of them are in [`personagens/`](personagens), with pictures and
 download links.
 
 - **Windows:** right-click the icon near the clock → **Change character...** and click one. They all come
@@ -222,10 +228,11 @@ nothing to animate.
 - **An animal with long legs and a neck:** `personagens/lobo-guara/lobo-guara.blend`. Good for a deer or a horse too.
 - **A penguin, with flippers:** `personagens/pinguim/pinguim.blend`. It waddles, and slides on its belly when in a hurry.
 - **A bird that flies:** `personagens/arara-azul/arara-azul.blend`. Model the wings open: the program folds them.
+- **A bird with a crest:** `personagens/calopsita/calopsita.blend`. The same bird with two more bones, which raise and flatten the crest.
 - **A person, on two legs:** `personagens/hanako-blender/hanako.blend`. Model the hands open: the program closes them.
 
-The program tells the skeletons apart by a bone only that one has: `hand.L` (person), `flipper_1.L` (penguin), `wing_1.L`
-(bird) or `neck` without wings (long legs). So keep at least that bone.
+The program tells the skeletons apart by a bone only that one has: `hand.L` (person), `flipper_1.L` (penguin), `crest_1`
+(cockatiel), `wing_1.L` (bird) or `neck` without wings (long legs). So keep at least that bone.
 
 1. Model over the skeleton, in the same pose, without moving or renaming the bones.
 2. Attach the body with **Ctrl+P → With Automatic Weights**. Attach the head pieces to the `head` bone,
@@ -244,6 +251,7 @@ opening the program, on Linux: `make fotos && modelos/fotos your.glb photo.png t
 - `pose.h`: skeleton and poses
 - `pessoa.h`: the same, for characters on two legs
 - `pinguim.h`, `ave.h`: the same, for penguins and birds
+- `calopsita.h`: the cockatiel's mannerisms, on top of the bird
 - `pet.h`: behaviour, shared by all versions
 - `modelos/`: the tanuki, as a Blender file and `.glb`, and the scripts
 - `personagens/`: the other characters, and how to send yours

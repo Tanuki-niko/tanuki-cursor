@@ -19,23 +19,25 @@ static void die(const char *m) { fprintf(stderr, "fotos: %s\n", m); exit(1); }
 
 typedef struct { const char *nome; float yaw, t; } Foto; // ângulo em graus: 0 = de frente, 90 = para a direita
 static const char *ACOES[] = {"parado", "andando", "correndo", "sentado", "alegre", "dormindo", "tonto", "espreguica", "limpa",
-	"clique", "segura", "carrega", "bolinha"};
+	"clique", "segura", "carrega", "bolinha", "coca", "canta"}; // as duas últimas, só a calopsita
 static Pose acao(const char *n, float t, float ang) {
 	Pet p = {.hit = {9, 9}, .act = 9, .ang = ang, .spindir = 1};
 	int s = S_GO;
-	if (!strcmp(n, "parado")) p.idle = t * 2.4f;
+	if (!strcmp(n, "parado")) p.idle = t * (tipo == CALOPSITA ? 4.8f : 2.4f);
 	else if (!strcmp(n, "andando")) { p.gaitw = 1; p.phase = t; }
 	else if (!strcmp(n, "correndo")) { p.gaitw = p.runw = 1; p.phase = t; }
-	else if (!strcmp(n, "sentado")) { s = S_SIT; p.clk[s] = t * 3.2f; }
+	else if (!strcmp(n, "sentado")) { s = S_SIT; p.clk[s] = t * (tipo == CALOPSITA ? POUSO : 3.2f); }
 	else if (!strcmp(n, "alegre")) { s = S_JOY; p.clk[s] = t * .62f; }
 	else if (!strcmp(n, "dormindo")) { s = S_SLEEP; p.clk[s] = t * 3.6f; }
 	else if (!strcmp(n, "tonto")) { s = S_DIZZY; p.clk[s] = t * DIZZYLEN; }
-	else if (!strcmp(n, "espreguica")) { s = S_STRETCH; p.clk[s] = t * STRETCHLEN; }
-	else if (!strcmp(n, "limpa")) { s = S_WASH; p.clk[s] = t * WASHLEN; }
+	else if (!strcmp(n, "espreguica")) { s = S_STRETCH; p.clk[s] = t * dura(s); }
+	else if (!strcmp(n, "limpa")) { s = S_WASH; p.clk[s] = t * dura(s); }
+	else if (!strcmp(n, "coca")) { s = S_COCA; p.clk[s] = t * dura(s); }
+	else if (!strcmp(n, "canta")) { s = S_CANTA; p.clk[s] = t * dura(s); }
 	else if (!strcmp(n, "clique")) { // passa pelos mesmos quadros do programa
 		p.w[S_GO] = 1; p.ang = p.want = ang; presses[0] = 1;
 		for (float c = 0; c <= t * .42f; c += .008f) step(&p, 0, 0, .008f, false);
-	} else if (!strcmp(n, "segura")) { p.grab = 1; p.idle = t; }
+	} else if (!strcmp(n, "segura")) { p.grab = 1; p.idle = t; p.held = 2 * t; }
 	else if (!strcmp(n, "carrega")) { s = S_SIT; p.load = 1; p.lspin = t * TAU; }
 	else if (!strcmp(n, "bolinha")) { p.ball = 1; p.roll = p.rollto = t * TAU; }
 	else die("não conheço essa ação");
@@ -63,7 +65,7 @@ static void mostra_ossos(int qual) {
 		if (EM_PE && !dot(s.o[i].m.c[1], s.o[i].m.c[1])) continue;
 		if ((i == O_NECK && !dot(s.o[i].m.c[1], s.o[i].m.c[1])) || (!EM_PE && i >= O_ARM && i != O_NECK)) continue;
 		float l = i == O_NECK || (i >= O_WING && i < O_WING + 6) ? 1 : 0; // estes já vêm com o comprimento
-		if (i >= O_WING) l = ASA; else if (i >= O_FLIPPER) l = NADADEIRA; else if (!l) l = 6;
+		if (i >= O_CREST) l = CRISTA; else if (i >= O_WING) l = ASA; else if (i >= O_FLIPPER) l = NADADEIRA; else if (!l) l = 6;
 		V a = o[i].o, b = add(a, mul(o[i].m.c[1], l));
 		printf("\t\"%s\": ((%.2f, %.2f, %.2f), (%.2f, %.2f, %.2f)),\n", OSSO[i], a.x, a.y, a.z, b.x, b.y, b.z);
 	}
@@ -72,10 +74,12 @@ int main(int argc, char **argv) {
 	(void)shaken;
 	if (argc == 3 && !strcmp(argv[1], "--ossos")) { mostra_ossos(atoi(argv[2])); return 0; }
 	if (argc < 3) die("uso: fotos modelo.glb saida.png [tudo | voltas | ação [ângulo]]");
+	if (!ler_modelo(fopen(argv[1], "rb"))) die(erro);
 	Foto f[64]; int n = 0, col = 4; const char *m = argc > 3 ? argv[3] : "";
 	if (!*m) { f[n++] = (Foto){"andando", 55, .1f}; f[n++] = (Foto){"sentado", 35, .1f}; f[n++] = (Foto){"alegre", 0, .1f}; col = 3; }
 	else if (!strcmp(m, "tudo")) {
 		for (int i = 0; i < 13; i++) f[n++] = (Foto){ACOES[i], i % 2 ? -40 : 40, i == 6 ? .5f : i == 9 ? .35f : i == 12 ? 0 : .3f};
+		if (tipo == CALOPSITA) for (int i = 13; i < 15; i++) f[n++] = (Foto){ACOES[i], 30, .25f};
 		f[n++] = (Foto){"correndo", 90, .75f}; f[n++] = (Foto){"tonto", 0, .15f}; f[n++] = (Foto){"dormindo", 0, .5f};
 	} else if (!strcmp(m, "voltas")) for (int i = 0; i < 8; i++) f[n++] = (Foto){"parado", i * 45, .1f};
 	else for (int i = 0; i < 8; i++) f[n++] = (Foto){m, argc > 4 ? atof(argv[4]) : 40, i / 8.f};
@@ -84,7 +88,6 @@ int main(int argc, char **argv) {
 	static const EGLint ca[] = {EGL_SURFACE_TYPE, 0, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE}, cx[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_NONE};
 	if (!eglInitialize(d, NULL, NULL) || !eglBindAPI(EGL_OPENGL_ES_API) || !eglChooseConfig(d, ca, &c, 1, &k) || !k) die("sem OpenGL ES 3");
 	eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, eglCreateContext(d, c, EGL_NO_CONTEXT, cx));
-	if (!ler_modelo(fopen(argv[1], "rb"))) die(erro);
 	scale = getenv("TAMANHO") ? atof(getenv("TAMANHO")) : 1.5307f; measure();
 	int L = FW, A = FH + (L - FH) * (L > FH), lin = (n + col - 1) / col, W = L * col, H = A * lin;
 	GLuint t, fb; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D, t); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, FW, FH);

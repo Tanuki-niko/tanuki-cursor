@@ -30,7 +30,8 @@ A primeira versão, desenhada só com fórmulas na placa de vídeo, está na bra
 <td align="center" width="50%"><img src="personagens/arara-azul/foto.png" width="360" alt="Arara-azul"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/arara-azul/arara-azul.glb"><b>Arara-azul</b></a>: voa e clica com o bico</td>
 </tr>
 <tr>
-<td align="center" width="50%" colspan="2"><img src="personagens/hanako-blender/foto.png" width="360" alt="Hanako"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb"><b>Hanako</b></a>: abre um círculo mágico ao carregar</td>
+<td align="center" width="50%"><img src="personagens/calopsita/foto.png" width="360" alt="Calopsita"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/calopsita/calopsita.glb"><b>Calopsita</b></a>: assobia, levanta a crista e pede cafuné</td>
+<td align="center" width="50%"><img src="personagens/hanako-blender/foto.png" width="360" alt="Hanako"><br><a href="https://github.com/Tanuki-niko/tanuki-cursor/raw/main/personagens/hanako-blender/hanako.glb"><b>Hanako</b></a>: abre um círculo mágico ao carregar</td>
 </tr>
 </table>
 
@@ -38,8 +39,13 @@ Clique várias vezes seguidas e eles pulam de alegria:
 
 ![O tanuki, o gatinho, a raposinha e o lobo-guará pulando de alegria](docs/pulinho.gif)
 
+A calopsita tem trejeitos só dela: canta com as asas em coração, dança, coça a cabeça com o pé, deita a crista para voar,
+abaixa a cabeça pedindo cafuné quando você segura o botão parado e dorme com o bico nas penas das costas:
+
+![A calopsita cantando, dançando, coçando a cabeça, voando, pedindo cafuné e dormindo](docs/calopsita.gif)
+
 Clique em um nome para baixar o `.glb` e veja [como usar ou fazer o seu](#seu-próprio-personagem). O lobo-guará, o pinguim e
-a arara precisam da versão 1.3 ou mais nova.
+a arara precisam da versão 1.3 ou mais nova; a calopsita, de uma mais nova que a 1.3.
 
 ## O que ele faz
 
@@ -205,7 +211,7 @@ cursor do sistema; os que desenham o próprio cursor não são percebidos.
 ## Seu próprio personagem
 
 Os personagens são arquivos `.glb`. Além do tanuki, tem um gatinho, uma raposinha, um
-lobo-guará, um pinguim, uma arara-azul e uma menina, a Hanako. Todos ficam em [`personagens/`](personagens), com fotos e
+lobo-guará, um pinguim, uma arara-azul, uma calopsita e uma menina, a Hanako. Todos ficam em [`personagens/`](personagens), com fotos e
 links para baixar.
 
 - **Windows:** botão direito no ícone perto do relógio → **Trocar personagem...** e clique em um. Todos já vêm
@@ -222,9 +228,10 @@ animar nada.
 - **Um bicho de pernas compridas e pescoço:** `personagens/lobo-guara/lobo-guara.blend`. Serve também para veado ou cavalo.
 - **Um pinguim, com nadadeiras:** `personagens/pinguim/pinguim.blend`. Anda gingando e, com pressa, desliza de barriga.
 - **Uma ave que voa:** `personagens/arara-azul/arara-azul.blend`. Modele as asas abertas: o programa fecha.
+- **Uma ave com crista:** `personagens/calopsita/calopsita.blend`. É a mesma ave com dois ossos a mais, que levantam e deitam a crista.
 - **Uma pessoa, em pé:** `personagens/hanako-blender/hanako.blend`. Modele as mãos abertas: o programa fecha.
 
-O programa reconhece o esqueleto por um osso que só ele tem: `hand.L` (gente), `flipper_1.L` (pinguim), `wing_1.L` (ave) ou
+O programa reconhece o esqueleto por um osso que só ele tem: `hand.L` (gente), `flipper_1.L` (pinguim), `crest_1` (calopsita), `wing_1.L` (ave) ou
 `neck` sem asas (pernas compridas). Então mantenha pelo menos esse osso.
 
 1. Modele em cima do esqueleto, na mesma pose, sem mover nem renomear os ossos.
@@ -251,6 +258,7 @@ sem abrir o programa, no Linux: `make fotos && modelos/fotos seu.glb foto.png tu
 - `pose.h`: esqueleto e poses
 - `pessoa.h`: o mesmo, para quem anda em pé
 - `pinguim.h`, `ave.h`: o mesmo, para pinguins e aves
+- `calopsita.h`: os trejeitos da calopsita, por cima da ave
 - `modelos/`: o tanuki, em arquivo do Blender e `.glb`, e os scripts
 - `personagens/`: os outros personagens, e como mandar o seu
 - `modelo.h`: lê o `.glb`, liga os ossos à pose e desenha

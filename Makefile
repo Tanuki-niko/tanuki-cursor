@@ -22,7 +22,7 @@ NOMES = default left_ptr arrow pointer hand1 hand2 pointing_hand text xterm ibea
 	top_side bottom_side top_left_corner top_right_corner bottom_left_corner bottom_right_corner \
 	zoom-in zoom-out center_ptr right_ptr top_left_arrow draft pencil wayland-cursor
 
-DESENHO = pose.h pessoa.h pinguim.h ave.h pet.h gpu.h modelo.h modelos/tanuki.glb
+DESENHO = pose.h pessoa.h pinguim.h ave.h calopsita.h pet.h gpu.h modelo.h modelos/tanuki.glb
 all: tanuki-cursor
 
 layer-shell.h: wlr-layer-shell-unstable-v1.xml ; wayland-scanner client-header $< $@

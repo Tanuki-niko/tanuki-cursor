@@ -29,7 +29,9 @@ static const char *OSSO[NOSSO] = {"hips", "chest", "belly", "head", "hat",
 	"arm.R", "forearm.R", "hand.R", "fingers_1.R", "fingers_2.R", "thumb.R", "leg.R", "shin.R", "foot.R",
 	// pernaltas e aves; bico; pinguim; aves
 	"neck", "jaw", "flipper_1.L", "flipper_2.L", "flipper_1.R", "flipper_2.R",
-	"wing_1.L", "wing_2.L", "wing_3.L", "wing_1.R", "wing_2.R", "wing_3.R"};
+	"wing_1.L", "wing_2.L", "wing_3.L", "wing_1.R", "wing_2.R", "wing_3.R",
+	// calopsita
+	"crest_1", "crest_2"};
 // Objetos com estes nomes só aparecem na hora certa
 enum { P_SEMPRE, P_OPEN, P_CLOSED, P_DIZZY, P_MOUTH, P_SHUT, P_MAGIC, NPARTE };
 static const char *PARTE[NPARTE] = {"", "eyes_open", "eyes_closed", "eyes_dizzy", "mouth_open", "mouth_closed", "eyes_magic"};
@@ -207,7 +209,7 @@ static bool ler_glb(const uint8_t *b, long n) {
 	Mod.v = Ler.v; Mod.i = Ler.i; Mod.nv = Ler.nv; Mod.ni = Ler.ni; Mod.npeca = Ler.npeca;
 	memcpy(Mod.peca, Ler.peca, sizeof Mod.peca); Mod.magia = Ler.magia; memcpy(Mod.cor, Ler.cor, sizeof Mod.cor);
 	// cada esqueleto tem um osso que só ele usa
-	tipo = Ler.tem[O_ARM + 2] ? GENTE : Ler.tem[O_FLIPPER] ? PINGUIM : Ler.tem[O_WING] ? AVE : Ler.tem[O_NECK] ? PERNALTA : BICHO;
+	tipo = Ler.tem[O_ARM + 2] ? GENTE : Ler.tem[O_FLIPPER] ? PINGUIM : Ler.tem[O_CREST] ? CALOPSITA : Ler.tem[O_WING] ? AVE : Ler.tem[O_NECK] ? PERNALTA : BICHO;
 	return true;
 }
 static bool ler_modelo(FILE *f) {
@@ -249,7 +251,7 @@ static void ossos(const Scene *s, Osso *o) {
 	// patas e rabo não esticam: a distância até o osso seguinte se ajeita na mistura dos pesos
 	for (int i = 0; i < 16; i++) { Osso *q = &o[O_LEG + i]; *q = cone(s->p[2 + i].a, s->p[2 + i].b, s->right); q->m.c[1] = norm(q->m.c[1]); }
 }
-_Static_assert(NOSSO * 3 == 153, "mude também o tamanho de BO no shader");
+_Static_assert(NOSSO * 3 == 159, "mude também o tamanho de BO no shader");
 static Osso inverso(Osso o) { // os eixos são perpendiculares: a inversa é a transposta sobre o quadrado
 	V a = mul(o.m.c[0], 1 / dot(o.m.c[0], o.m.c[0])), b = mul(o.m.c[1], 1 / dot(o.m.c[1], o.m.c[1])), c = mul(o.m.c[2], 1 / dot(o.m.c[2], o.m.c[2]));
 	Osso r = {{{{a.x, b.x, c.x}, {a.y, b.y, c.y}, {a.z, b.z, c.z}}}, {0, 0, 0}};
@@ -262,7 +264,7 @@ static void modelo_gl(void) {
 	static const char VS[] = "#version\nprecision highp float;\n"
 		"layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c;\n"
 		"layout(location=3) in vec4 j; layout(location=4) in vec4 w; layout(location=5) in vec4 c2;\n"
-		"uniform vec4 BO[153]; uniform vec4 cam; uniform vec2 modo;\n" // cam: escala x, y e deslocamento
+		"uniform vec4 BO[159]; uniform vec4 cam; uniform vec2 modo;\n" // cam: escala x, y e deslocamento
 		"out vec3 no, co;\n"
 		"void main() { vec4 a = vec4(0.), b = a, d = a;\n"
 		"for (int i = 0; i < 4; i++) { int k = int(j[i]) * 3; a += w[i] * BO[k]; b += w[i] * BO[k+1]; d += w[i] * BO[k+2]; }\n"

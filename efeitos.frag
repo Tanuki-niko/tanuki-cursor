@@ -8,7 +8,7 @@ precision highp int;
 #define SS 3
 uniform vec3 hc, pel, chest, fwdg; // cabeça, quadril, peito, frente
 uniform sampler2D corpo;
-uniform vec3 fx;         // zzz, estrelas, tempo
+uniform vec3 fx;         // zzz (ou notas, se negativo), estrelas, tempo
 uniform vec2 mira;       // ponto do mouse visível, carregando
 uniform vec3 pop;        // risquinhos do clique: ponto e idade (0 a 1)
 uniform vec2 origin;     // chão sob o corpo, em px a partir do canto de cima
@@ -77,6 +77,15 @@ vec4 shade(vec2 s) { // s em unidades do modelo, y para cima
 		float a = fx.x * smoothstep(0., .15, ph) * (1. - smoothstep(.7, 1., ph));
 		if (d < 2.) over(px, PAPER, a);
 		if (d < .85) over(px, INK, a);
+	}
+	if (fx.x < -.01) for (int k = 0; k < 2; k++) { // cantando: notas de música, uma de cada lado
+		float ph = fract(fx.z / 1.5 + float(k) * .5), l = k == 0 ? 1. : -1.;
+		vec2 q = s - vec2(hc.x + l * (19. + 7. * ph) + 1.5 * sin(ph * 9.), hc.y * ce - hc.z * se + 2. + 17. * ph);
+		float b = .2 * sin(ph * 9. + l); q = mat2(cos(b), sin(b), -sin(b), cos(b)) * q;
+		float d = min(length(q * vec2(.8, 1.) - vec2(0., -.2 * q.x)) - 1.5, min(seg(q, vec2(1.7, 0.), vec2(1.7, 7.)), seg(q, vec2(1.7, 7.), vec2(4.3, 4.9))) - .65);
+		float a = min(-fx.x, 1.) * smoothstep(0., .15, ph) * (1. - smoothstep(.7, 1., ph));
+		if (d < 1.15) over(px, PAPER, a);
+		if (d < 0.) over(px, INK, a);
 	}
 	float st = abs(fx.y); // o sinal é o sentido da roda
 	if (st > .01) for (int k = 0; k < 5; k++) {

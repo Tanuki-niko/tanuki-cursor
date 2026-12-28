@@ -136,6 +136,7 @@ static Pose a_dizzy(float c, float dir) {
 
 // Monta os ossos direto; o programa usa este esqueleto se o modelo tiver "wing_1.L"
 #define ASA 9.f // cada um dos três pedaços
+#define CRISTA 6.f // cada um dos dois pedaços
 static void a_build(Scene *s, Pose p, float yaw) {
 	memset(s, 0, sizeof *s);
 	s->ps = p;
@@ -156,8 +157,9 @@ static void a_build(Scene *s, Pose p, float yaw) {
 		// lado do corpo, com a ponta sobre a cauda e a borda da frente para baixo
 		V fs = norm(add(mul(norm(up), -.8f), v(sx * -.05f, 0, -.65f))), fb = norm(add(v(0, 0, .8f), mul(norm(up), -.65f)));
 		for (int k = 0; k < 3; k++) {
-			float a = p.flap * (1 - .35f * k) + .12f - .1f * k; // a ponta atrasa na batida
-			V y = norm(mixv(v(sx * cosf(a), sinf(a), -.12f * k), fs, g)), b = norm(mixv(v(0, p.tilt, 1), fb, g));
+			static const float coracao[3] = {.75f, -.95f, -2.3f}; // sobe do ombro e desce pela ponta, de frente para quem olha
+			float a = p.flap * (1 - .35f * k) + .12f - .1f * k + p.heart * coracao[k]; // a ponta atrasa na batida
+			V y = norm(mixv(v(sx * cosf(a), sinf(a), -.12f * k), fs, g)), b = norm(mixv(mixv(v(0, p.tilt, 1), v(-sx * sinf(a), cosf(a), .25f), p.heart), fb, g));
 			M A = eixos(y, b); // x = a borda da frente
 			float l = 1 - .22f * g; // fechada, as penas se encaixam: a asa encurta e estreita
 			A.c[1] = mul(A.c[1], l); A.c[0] = mul(A.c[0], 1 - .35f * g);

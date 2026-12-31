@@ -43,11 +43,12 @@ typedef struct {
 	float roll;                  // rolagem do corpo todo
 	float yoff;
 	float bend;                  // quanto a traseira atrasa nas curvas
-	float zzz, stars;
+	float zzz, stars;            // zzz negativo: notas de música
 	float tumble;                // bolinha rolando
 	float lift, lspin;           // folha flutuando e girando
 	float magic, grip[2];        // só gente: círculo mágico; mãos (nas aves, asas), 0 abertas e 1 fechadas
 	float flap, tilt;            // só aves: ângulo das asas; quanto elas se viram para a frente
+	float crest, heart, fluff;   // só a calopsita: crista, asas em coração, penas arrepiadas
 } Pose;
 #define NP ((int)(sizeof(Pose) / sizeof(float)))
 
@@ -251,7 +252,7 @@ static Pose dizzy(float c, float dir) {
 enum { FUR, DARK, TAIL };
 // os ossos de cada personagem; os nomes estão em modelo.h
 enum { O_HIPS, O_CHEST, O_BELLY, O_HEAD, O_HAT, O_LEG, O_TAIL = O_LEG + 12, O_ARM = O_TAIL + 4, O_NECK = O_ARM + 18, O_JAW,
-	O_FLIPPER, O_WING = O_FLIPPER + 4, NOSSO = O_WING + 6 };
+	O_FLIPPER, O_WING = O_FLIPPER + 4, O_CREST = O_WING + 6, NOSSO = O_CREST + 2 };
 typedef struct { M m; V o; } Osso; // ponto = o + m * p
 typedef struct { V a, b; float ra, rb; int mat; float blend; } Prim; // cone arredondado
 typedef struct {

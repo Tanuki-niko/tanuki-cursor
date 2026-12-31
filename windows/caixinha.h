@@ -7,7 +7,7 @@
 #include <gdiplus.h>
 
 #define NCART (NPERS + 1) // o último abre um arquivo do usuário
-enum { COLUNAS = 4, CARTAO = 132, PAINEL = 116, ALTURA = 150, VAO = 12, BORDA = 20 };
+enum { COLUNAS = 3, CARTAO = 132, PAINEL = 116, ALTURA = 150, VAO = 12, BORDA = 20 };
 
 static HWND caixa;
 static int alvo = -1; // cartão sob o mouse ou escolhido com as setas
@@ -17,7 +17,7 @@ static HFONT fonte, fonte2;
 typedef struct { GpBitmap *b[2]; uint32_t *px[2]; int w[2], h[2]; } Previa; // sentado e pulando
 static Previa previas[NCART];
 static wchar_t previa_arq[1024]; // de qual arquivo é a prévia do último cartão
-static const ARGB FUNDOS[NCART] = {0xffcfe3c0, 0xffc9ddea, 0xfff9dcc0, 0xfff3cdc0, 0xffcdeaf0, 0xfff8e6ad, 0xffe0d2f2, 0xffe6e0d8};
+static const ARGB FUNDOS[NCART] = {0xffcfe3c0, 0xffc9ddea, 0xfff9dcc0, 0xfff3cdc0, 0xffcdeaf0, 0xfff8e6ad, 0xffd3e4d9, 0xffe0d2f2, 0xffe6e0d8};
 
 static int px_(int v) { return MulDiv(v, cdpi, 96); }
 static const wchar_t *caminho(void) { return wcschr(atual, L'\\') ? atual : NULL; }

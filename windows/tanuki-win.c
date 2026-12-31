@@ -382,7 +382,8 @@ static void tray(DWORD op) {
 static const struct { const wchar_t *id, *pt, *en; } PERS[] = {
 	{L"", L"Tanuki", L"Tanuki"}, {L"gatinho", L"Gatinho", L"Kitten"}, {L"raposinha", L"Raposinha", L"Little fox"},
 	{L"lobo_guara", L"Lobo-guará", L"Maned wolf"}, {L"pinguim", L"Pinguim", L"Penguin"},
-	{L"arara_azul", L"Arara-azul", L"Hyacinth macaw"}, {L"hanako", L"Hanako", L"Hanako"}};
+	{L"arara_azul", L"Arara-azul", L"Hyacinth macaw"}, {L"calopsita", L"Calopsita", L"Cockatiel"},
+	{L"hanako", L"Hanako", L"Hanako"}};
 #define NPERS (int)(sizeof PERS / sizeof *PERS)
 static bool escolhendo;      // a janela de escolha está aberta
 static wchar_t atual[1024];  // "" = o tanuki

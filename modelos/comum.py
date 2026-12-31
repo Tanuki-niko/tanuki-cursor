@@ -5,6 +5,7 @@ import bpy, bmesh, math, os, warnings
 import numpy as np
 warnings.simplefilter("ignore")
 from mathutils import Vector as Vec
+from mathutils.bvhtree import BVHTree
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
 BICHO = { # nome: (começo, fim), em unidades do programa: x = esquerda do bicho, y = cima, z = frente
@@ -119,6 +120,10 @@ AVE = { # quem voa: modele com as asas abertas, que o programa fecha
 	"wing_1.R": ((-7.50, 24.52, -0.96), (-16.44, 25.60, -0.96)),
 	"wing_2.R": ((-16.44, 25.60, -0.96), (-25.37, 25.78, -2.04)),
 	"wing_3.R": ((-25.37, 25.78, -2.04), (-34.09, 25.08, -4.14)),
+}
+CALOPSITA = {**AVE, # a ave com uma crista que levanta e deita
+	"crest_1": ((0.00, 47.00, 6.50), (0.00, 51.95, 3.11)),
+	"crest_2": ((0.00, 51.95, 3.11), (0.00, 55.56, -1.68)),
 }
 OSSOS = {}
 
@@ -356,6 +361,77 @@ def objeto(nome, v, f):
 	m = bpy.data.meshes.new(nome); m.from_pydata(v, [], f); o = bpy.data.objects.new(nome, m); cena.collection.objects.link(o)
 	bpy.ops.object.select_all(action="DESELECT"); ativo.active = o; o.select_set(True); bpy.ops.object.shade_smooth()
 	return o
+
+# ---------- aves ----------
+passo = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, (x - a) / (b - a))))
+def lados(o): # faz a metade direita: copia, espelha e troca .L por .R nos ossos
+	d = o.copy(); d.data = o.data.copy(); cena.collection.objects.link(d); d.name = d.data.name = o.name.replace(".L", ".R")
+	for vt in d.data.vertices: vt.co.x *= -1
+	d.data.flip_normals()
+	for g in d.vertex_groups: g.name = g.name.replace(".L", ".R")
+class Penas:
+	"""junta várias penas numa malha. lugar(s, c, u) leva da pena para o programa: s = ao longo
+	da asa ou da cauda, c = para o lado, u = para cima"""
+	def __init__(self, lugar): self.lugar, self.v, self.f, self.c = lugar, [], [], []
+	def pena(self, de, ate, larga, u=0, tomba=0, grossa=.55, cima=(1, 1, 1), ponta=(1, 1, 1), baixo=(1, 1, 1), onde=.74, raiz=.55, N=9, M=8):
+		"""de, ate: (s, c). u: altura; tomba: quanto um lado fica mais alto, para uma pena cobrir a outra"""
+		(s0, c0), (s1, c1) = de, ate; L = math.hypot(s1 - s0, c1 - c0); ds, dc = (s1 - s0) / L, (c1 - c0) / L; b = len(self.v)
+		ts = sorted([i / N for i in range(N)] + [onde, .93, .97, .99, 1])
+		for t in ts:
+			w = larga * (raiz + (1 - raiz) * passo(0, .5, t)) * math.sqrt(max(0, 1 - max(0, (t - .62) / .38) ** 2.3)) + .02
+			g = grossa * min(1, w / larga * 1.3)
+			for k in range(M):
+				a = 2 * math.pi * k / M; q, h_ = w * math.cos(a), g * math.sin(a)
+				l = L * t - .9 * (q / larga) ** 2 * t # as linhas acompanham a ponta redonda
+				self.v.append(self.lugar(s0 + ds * l - dc * q, c0 + dc * l + ds * q, u + h_ + tomba * q))
+		for i, t in enumerate(ts[:-1]):
+			for k in range(M):
+				self.f.append((b + i * M + k, b + i * M + (k + 1) % M, b + i * M + M + (k + 1) % M, b + i * M + M + k))
+				self.c.append(baixo if k >= M // 2 else ponta if t >= onde - 1e-6 else cima)
+		for i, vira in ((0, 1), (len(ts) - 1, 0)):
+			f = [b + i * M + k for k in range(M)]; self.f.append(tuple(f[::-1] if vira else f)); self.c.append(ponta if i else cima)
+	def pronta(self, nome):
+		o = objeto(nome, [B(*map(float, p)) for p in self.v], self.f); cam = o.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+		for p, c in zip(o.data.polygons, self.c):
+			for l in p.loop_indices: cam.data[l].color_srgb = (*c, 1)
+		bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free()
+		o.data.materials.append(material(nome, (1, 1, 1))); return o
+def tubo(pts, k, chato=1): # cones em sequência; chato estreita para os lados
+	ps = [capsula(a[:3], b[:3], a[3], b[3]) for a, b in zip(pts, pts[1:])]
+	def d(x, y, z):
+		r = ps[0](x * chato, y, z)
+		for q in ps[1:]: r = nmin(r, q(x * chato, y, z), k)
+		return r / max(1, chato)
+	return d
+def olhos_de_lado(cab, olho_lado, olho_alto):
+	"""ferramentas para olhos dos lados da cabeça. olho_lado e olho_alto: onde ficam, em radianos a partir da frente"""
+	arvore = BVHTree.FromObject(cab, bpy.context.evaluated_depsgraph_get())
+	def na_pele(lado, x, y, sobe): # ponto (x, y) do olho, colado na cabeça e virado para fora
+		a, e = lado * olho_lado, olho_alto; fora = Vec((math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)))
+		dx = Vec((math.cos(a), 0, -math.sin(a))); d = (fora * 12.5 + dx * x + fora.cross(dx) * y).normalized()
+		p = Vec(P(arvore.ray_cast(B(*H), B(*d))[0])) + d * sobe
+		return B(*p)
+	def disco(partes, sobe, N=40, A=6, cheio=.0):
+		"""discos (centro x, centro y, raio x, raio y) nos dois olhos, com x para fora; cheio dá volume"""
+		v, f = [], []
+		for s in (1, -1):
+			for cx, cy, rx, ry in partes:
+				b = len(v); v.append(na_pele(s, s * cx, cy, sobe + cheio))
+				for a in range(1, A + 1):
+					for i in range(N):
+						t = 2 * math.pi * i / N; r = a / A; v.append(na_pele(s, s * cx + rx * r * math.cos(t), cy + ry * r * math.sin(t), sobe + cheio * math.sqrt(1 - r * r)))
+				q = lambda a, i: b + 1 + (a - 1) * N + i % N
+				f += [(b, q(1, i), q(1, i + 1)) for i in range(N)] + [(q(a, i), q(a + 1, i), q(a + 1, i + 1), q(a, i + 1)) for a in range(1, A) for i in range(N)]
+		return objeto("x", v, f)
+	def risco(pts, r, sobe): # linha grossa sobre o olho
+		return [(tuple(c - o for c, o in zip(P(na_pele(s, s * x, y, sobe)), H)), (r, r, r)) for s in (1, -1) for x, y in pts]
+	def pontos(lista, sobe, N=20): # discos lisos: (olho, x, y, raio)
+		v, f = [], []
+		for s, x, y, r in lista:
+			b = len(v); v.append(na_pele(s, x, y, sobe)); v += [na_pele(s, x + r * math.cos(2 * math.pi * i / N), y + r * math.sin(2 * math.pi * i / N), sobe) for i in range(N)]
+			f += [(b, b + 1 + i, b + 1 + (i + 1) % N) for i in range(N)]
+		return objeto("x", v, f)
+	return na_pele, disco, risco, pontos
 
 # ---------- salva ----------
 def salva(nome):

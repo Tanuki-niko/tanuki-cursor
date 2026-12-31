@@ -9,6 +9,7 @@
 #include "pessoa.h"
 #include "pinguim.h"
 #include "ave.h"
+#include "calopsita.h"
 
 #define PIf 3.14159265f
 
@@ -26,7 +27,7 @@ static int presses[2];    // cliques ainda não animados
 static float wheel;
 
 // ---------- comportamento ----------
-enum { S_GO, S_SIT, S_JOY, S_SLEEP, S_DIZZY, S_STRETCH, S_WASH, NS };
+enum { S_GO, S_SIT, S_JOY, S_SLEEP, S_DIZZY, S_STRETCH, S_WASH, S_COCA, S_CANTA, NS }; // de S_STRETCH em diante, o que faz à toa
 typedef struct {
 	float ang, av, want;       // direção (0 = direita, 90° = baixo), giro e alvo
 	float sx, sy, speed;       // velocidade suavizada do mouse
@@ -42,15 +43,19 @@ typedef struct {
 	float load, lspin;         // carregando: peso, giro da folha
 	bool busy;
 	float clicks;              // esfria com o tempo: mede cliques em sequência
-	bool combo, washed;        // pulando por causa dos cliques; última animação à toa
+	bool combo; int vez;       // pulando por causa dos cliques; qual foi a última animação à toa
 } Pet;
 
 static float wrapf(float a) { return atan2f(sinf(a), cosf(a)); }
 static float ease(float a, float b, float k, float dt) { return a + (b - a) * (1 - expf(-k * dt)); }
 // o esqueleto do personagem; modelo.h descobre qual é pelos nomes dos ossos
-enum { BICHO, GENTE, PERNALTA, PINGUIM, AVE };
+enum { BICHO, GENTE, PERNALTA, PINGUIM, AVE, CALOPSITA };
 static int tipo;
-#define EM_PE (tipo == GENTE || tipo == PINGUIM || tipo == AVE)
+#define EM_PE (tipo == GENTE || tipo == PINGUIM || tipo == AVE || tipo == CALOPSITA)
+static float dura(int s) { // quanto tempo leva cada coisa que faz à toa
+	if (tipo == CALOPSITA) return s == S_CANTA ? CANTALEN : s == S_COCA ? COCALEN : s == S_WASH ? PENTELEN : ESTICALEN;
+	return s == S_WASH ? WASHLEN : STRETCHLEN;
+}
 static float rnd(float a, float b) { return a + (b - a) * (rand() / (float)RAND_MAX); }
 static float fr(float x) { return x - floorf(x); }
 static void go(Pet *p, int s) { if (p->state != s) { p->state = s; p->t = 0; if (s != S_GO) p->clk[s] = 0; } }
@@ -140,8 +145,9 @@ static void step(Pet *p, float dx, float dy, float dt, bool shake) {
 		}
 		if (p->state == S_SIT && p->rest > 45 && !hold) go(p, S_SLEEP);
 		else if (p->state == S_SIT && p->t > p->nextact) {
-			p->washed = !p->washed; go(p, p->washed ? S_WASH : S_STRETCH);
-		} else if (p->state >= S_STRETCH && p->t > (p->state == S_WASH ? WASHLEN : STRETCHLEN)) { go(p, S_SIT); p->nextact = rnd(9, 18); }
+			static const int CADA[4] = {S_WASH, S_STRETCH, S_WASH, S_STRETCH}, DELA[4] = {S_CANTA, S_WASH, S_COCA, S_STRETCH};
+			go(p, (tipo == CALOPSITA ? DELA : CADA)[p->vez++ % 4]);
+		} else if (p->state >= S_STRETCH && p->t > dura(p->state)) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 		else if (p->state == S_JOY && p->t > p->joylen) { go(p, S_SIT); p->nextact = rnd(9, 18); }
 	}
 	// giro com mola: acelera e freia em vez de pular de direção
@@ -217,19 +223,35 @@ static Pose a_blend(const Pet *p, Pose r, float on) {
 	for (int b = 0; b < 2; b++) r.grip[b] += (.1f - r.grip[b]) * up; // carregando: bate as asas parada
 	r.flap += (.3f + .45f * sinf(p->lspin * 2) - r.flap) * up;
 	r.tilt += (.8f - r.tilt) * up;
-	r = lerp(r, a_ballp(), p->ball);
+	r = lerp(r, tipo == CALOPSITA ? c_ballp() : a_ballp(), p->ball);
 	r.yoff += 3 * p->ball * fabsf(sinf(p->roll)); r.tumble = p->roll * sstep(0, .5f, p->ball);
 	r.lift += 6 * p->load * (1 - p->ball); r.lspin += p->lspin * p->load;
 	return r;
 }
-#define ACAO(f, ...) (tipo == GENTE ? g_##f : tipo == PINGUIM ? p_##f : tipo == AVE ? a_##f : f)(__VA_ARGS__)
+// e o que é só da calopsita
+static Pose c_blend(const Pet *p, Pose r, float on) {
+	float susto = expf(-1.6f * p->act) * sstep(0, .08f, p->act); // clicou: a crista pula
+	r.crest += (1.15f - r.crest) * susto * (1 - p->runw);
+	r = a_blend(p, r, on);
+	// segurou o botão parado: abaixa a cabeça, fecha os olhos e pede cafuné
+	float c = p->grab * sstep(.6f, 1.1f, p->held) * (1 - p->gaitw) * (1 - p->ball), w = sinf(p->idle * 3.2f);
+	r.head = mixv(r.head, v(1.2f * w, 24.5f + .5f * w, 11), c); r.hpitch += (.72f - r.hpitch) * c;
+	r.hroll += (.22f * w - r.hroll) * c; r.hyaw *= 1 - c; r.tail_up += (-.2f - r.tail_up) * c; r.tail_side *= 1 - .8f * c;
+	r.crest += (.55f + .08f * w - r.crest) * c; r.fluff += (1 - r.fluff) * c; r.mouth *= 1 - c;
+	r.eye *= 1 - sstep(.3f, .6f, c);
+	return r;
+}
+#define ACAO(f, ...) (tipo == GENTE ? g_##f : tipo == PINGUIM ? p_##f : tipo == AVE ? a_##f : tipo == CALOPSITA ? c_##f : f)(__VA_ARGS__)
 
 static Pose blend(const Pet *p) {
-	Pose g = lerp(ACAO(idle, fr(p->idle / 2.4f)), ACAO(walk, p->phase), p->gaitw);
+	bool cal = tipo == CALOPSITA; // as dela são em segundos
+	Pose g = lerp(ACAO(idle, cal ? p->idle : fr(p->idle / 2.4f)), ACAO(walk, p->phase), p->gaitw);
 	g = lerp(g, ACAO(run, p->phase), p->runw);
-	const Pose q[NS] = {g, ACAO(sit, fr(p->clk[S_SIT] / 3.2f)), ACAO(joy, fr(p->clk[S_JOY] / .62f)),
-		ACAO(nap, fr(p->clk[S_SLEEP] / 3.6f)), ACAO(dizzy, p->clk[S_DIZZY], p->spindir < 0 ? -1 : 1),
-		ACAO(stretch, p->clk[S_STRETCH]), ACAO(wash, p->clk[S_WASH], cosf(p->ang) > 0 ? -1 : 1)};
+	float lado = cosf(p->ang) > 0 ? -1 : 1;
+	const Pose q[NS] = {g, ACAO(sit, cal ? p->clk[S_SIT] : fr(p->clk[S_SIT] / 3.2f)), ACAO(joy, fr(p->clk[S_JOY] / .62f)),
+		cal ? c_dorme(fr(p->clk[S_SLEEP] / 3.6f), lado) : ACAO(nap, fr(p->clk[S_SLEEP] / 3.6f)), ACAO(dizzy, p->clk[S_DIZZY], p->spindir < 0 ? -1 : 1),
+		ACAO(stretch, p->clk[S_STRETCH]), ACAO(wash, p->clk[S_WASH], lado),
+		cal ? c_coca(p->clk[S_COCA], lado) : g, cal ? c_canta(p->clk[S_CANTA]) : g};
 	Pose r = {0}; float *o = (float *)&r, sum = 0;
 	for (int i = 0; i < NS; i++) sum += p->w[i];
 	for (int i = 0; i < NS; i++) for (int j = 0; j < NP; j++) o[j] += ((const float *)&q[i])[j] * p->w[i] / sum;
@@ -245,6 +267,7 @@ static Pose blend(const Pet *p) {
 	if (tipo == GENTE) return g_blend(p, r, on);
 	if (tipo == PINGUIM) return p_blend(p, r, on);
 	if (tipo == AVE) return a_blend(p, r, on);
+	if (cal) return c_blend(p, r, on);
 	r.chest.y -= 1.6f * p->impact * on + 3 * p->grab; r.chest.z += 1.5f * p->impact * on;
 	r.head.y -= 2.4f * p->impact * on + 4.5f * p->grab; r.head.z += 1.6f * p->impact * on + 1.5f * p->grab;
 	r.pelvis.y += 2.5f * p->grab * p->w[S_GO] / sum;
@@ -265,7 +288,7 @@ static Pose blend(const Pet *p) {
 
 static void monta(Scene *s, Pose p, float yaw) {
 	alto = tipo == PERNALTA;
-	(tipo == GENTE ? g_build : tipo == PINGUIM ? p_build : tipo == AVE ? a_build : build)(s, p, yaw);
+	(tipo == GENTE ? g_build : tipo == PINGUIM ? p_build : tipo == AVE ? a_build : tipo == CALOPSITA ? c_build : build)(s, p, yaw);
 }
 // a pose em que o modelo foi feito: com as mãos e as asas abertas
 static Pose repouso(void) { Pose p = ACAO(stand); p.grip[0] = p.grip[1] = 0; return p; }
